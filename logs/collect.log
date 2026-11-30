@@ -4158,3 +4158,6 @@
 <hr><center>nginx</center>
 <script type="text/javascript" src="/_Incapsula_Resource?SWJIYLWA=719d34
 2026-11-30 22:30:47 [INFO] OK fetch_time=2026-11-30 22:30:45 stations=61 rows=61 source=tdx update=2026-11-30T22:30:35+08:00
+2026-11-30 22:45:33 [INFO] API name=Availability status=200 bytes=12087 attempt=1
+2026-11-30 22:45:33 [INFO] OFFICIAL fetch_time=2026-11-30 22:45:31 rows=61 official_update=2026-11-30 22:44:36
+2026-11-30 22:45:33 [INFO] OK fetch_time=2026-11-30 22:45:31 stations=61 rows=61 source=tdx update=2026-11-30T22:45:05+08:00

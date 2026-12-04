@@ -8,7 +8,8 @@ check_data.py — 檢查收集到的資料，並估算已經用掉多少 TDX 點
     1. 總筆數、第一筆與最後一筆 fetch_time、抓了幾次
     2. 每天的筆數與抓取次數
     3. 相鄰兩次抓取間隔超過 --gap-minutes（預設 20 分鐘）的缺漏時段
-    4. 依 log 估算的累計 TDX 點數（點數 = 呼叫次數 ÷ 1500 + 傳輸量 MB ÷ 150）
+    4. 目前停用中的站（依 data/raw/station_status.csv）
+    5. 依 log 估算的累計 TDX 點數（點數 = 呼叫次數 ÷ 1500 + 傳輸量 MB ÷ 150）
 
 執行方式（在專案根目錄）：
     python tools/check_data.py
@@ -31,6 +32,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_CSV = ROOT / "data" / "raw" / "youbike_raw.csv"
+STATUS_CSV = ROOT / "data" / "raw" / "station_status.csv"
+STATIONS_CSV = ROOT / "data" / "stations.csv"
 LOG_FILE = ROOT / "logs" / "collect.log"
 TIME_FMT = "%Y-%m-%d %H:%M:%S"
 
@@ -83,6 +86,32 @@ def check_raw(gap_minutes: int) -> None:
         print(f"  {a.strftime(TIME_FMT)}  →  {b.strftime(TIME_FMT)}  （間隔 {mins:.0f} 分鐘）")
 
 
+def check_status() -> None:
+    print("\n" + "=" * 60)
+    print(f"站點營運狀態：{STATUS_CSV.relative_to(ROOT)}")
+    print("=" * 60)
+    if not STATUS_CSV.exists():
+        print("找不到檔案（collect.py 跑過一次後就會產生）")
+        return
+    names = {}
+    if STATIONS_CSV.exists():
+        with open(STATIONS_CSV, newline="", encoding="utf-8") as f:
+            names = {r["station_id"]: r["station_name"] for r in csv.DictReader(f)}
+    history = defaultdict(list)  # station_id → [(fetch_time, in_service), ...]
+    with open(STATUS_CSV, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            history[row["station_id"]].append((row["fetch_time"], row["in_service"]))
+    inactive = []
+    for sid, items in history.items():
+        items.sort()
+        if items[-1][1] == "0":
+            inactive.append((sid, items[-1][0]))
+    changed = [sid for sid, items in history.items() if len(items) > 1]
+    print(f"目前停用：{len(inactive)} 站（共記錄 {len(history)} 站，曾經變更狀態的有 {len(changed)} 站）")
+    for sid, since in sorted(inactive):
+        print(f"  {sid}  {names.get(sid, '?')}  （從 {since} 起停用）")
+
+
 def check_points(budget: float) -> None:
     print("\n" + "=" * 60)
     print(f"TDX 點數估算（依 {LOG_FILE.relative_to(ROOT)}）")
@@ -130,6 +159,7 @@ def main() -> None:
     parser.add_argument("--budget", type=float, default=3.0, help="TDX 點數額度（預設 3）")
     args = parser.parse_args()
     check_raw(args.gap_minutes)
+    check_status()
     check_points(args.budget)
 
 

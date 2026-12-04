@@ -22,7 +22,7 @@
 - `.env`（從 `.env.example` 複製）：`TDX_CLIENT_ID`、`TDX_CLIENT_SECRET`。在 GitHub Actions 上沒有 `.env`，改從環境變數（repo Secrets）讀。
 - TDX API（[官方 Swagger 文件](https://tdx.transportdata.tw/api-service/swagger/basic/2cc9b888-a592-496f-99de-9ab35b7fb70d)，公共自行車 Basic v2）：
   - `GET /api/basic/v2/Bike/Station/City/Tainan`：站點（StationUID、StationName.Zh_tw、StationPosition.PositionLat / PositionLon、BikesCapacity）
-  - `GET /api/basic/v2/Bike/Availability/City/Tainan`：即時車數（StationUID、AvailableRentBikes、AvailableReturnBikes、UpdateTime）
+  - `GET /api/basic/v2/Bike/Availability/City/Tainan`：即時車數（StationUID、AvailableRentBikes、AvailableReturnBikes、ServiceStatus、UpdateTime）
 - YouBike 官方公開資料（不需金鑰、**不算 TDX 點數**，每次約 6 MB，內容是全台所有站）：
   - `GET https://apis.youbike.com.tw/json/station-yb2.json`
   - 對應方式：官方 `station_no` = TDX `StationUID` 去掉前 3 碼城市代碼（`TNN501321004` → `501321004`），61 站全部對得上。
@@ -36,6 +36,7 @@
 | `data/stations.csv` | 只在不存在時產生（`--refresh-stations` 時整份覆蓋） | station_id, station_name, lat, lon, capacity |
 | `data/raw/youbike_raw.csv` | 每次往後 append（不覆蓋）；不存在時先寫標題列 | fetch_time, station_id, available_bikes, available_spaces |
 | `data/raw/youbike_official_raw.csv` | 每次往後 append（不覆蓋）；不存在時先寫標題列 | fetch_time, station_id, available_bikes, available_spaces, source_update_time |
+| `data/raw/station_status.csv` | 站點營運狀態**改變時**才 append；第一次看到某站也寫一行 | fetch_time, station_id, in_service, source |
 | `logs/collect.log` | 往後 append | 每次 API 的回傳大小、成功／失敗紀錄 |
 
 - `station_id` 用 TDX 的 `StationUID`（例如 `TNN501321004`）。
@@ -57,6 +58,10 @@
   - `OFFICIAL` 那行是官方資料寫進 `youbike_official_raw.csv` 的紀錄。
   - `OK` 那行的 `source=` 表示這批 `youbike_raw.csv` 來自 `tdx` 還是 `youbike_official`，`update=` 是該來源的資料更新時間。
   - 2026-11-25 之前的 log 只有 `OK ... tdx_update=...`（當時只有 TDX 一個來源）。
+  - 站點停用／恢復時會多一行：`[WARNING] STATUS station=TNN501305005 in_service=0（停用）`。
+  - 錯誤訊息一律只有一行：HTML 回應只留 `<title>`。被 YouBike 官方防火牆擋下時長這樣：
+    `[ERROR] YouBike 官方：YouBikeOfficial 請求失敗（不重試）：HTTP 403: 403 Forbidden（被 YouBike 官方防火牆擋下）`
+    （2026-11-27 以前的 log 裡，這種錯誤會連同整頁 HTML 佔好幾行，`check_data.py` 不受影響。）
 
 ## 站點篩選結果（2026-11-23）
 - 中心點 (22.997, 120.219)，在光復／成功校區交界附近。用站名含「成大／成功大學」的站校正，中心點只差約 110 公尺，所以維持不變。
@@ -232,6 +237,28 @@ GitHub Actions 的 schedule 是「盡力而為」，系統忙的時候會延遲�
   | `403` / `404` | token 權限不足，或沒有選到這個 repo |
   | `422` | body 格式錯誤 |
 - 想停止收集：到 cron-job.org 把這個 job 停用（Enable job 關掉）。
+
+---
+
+## 疑難排解紀錄：YouBike 官方資料在 GitHub Actions 上一直 403（2026-11-27）
+
+**狀況**
+- 從加上官方來源（11/25 12:15）到 11/27 16:00，官方資料有約 190 次 `HTTP 403`，只成功 16 次。
+- 回應是 nginx 的 403 頁面，裡面有 `_Incapsula_Resource`，代表是 YouBike 官網的防爬蟲防火牆（Imperva/Incapsula）擋的，不是網址或程式錯了。
+- 同一時間在本機抓是 `200`，所以主要是**擋 GitHub Actions 的機房 IP**。但本機短時間連續抓好幾次（每次 6 MB）之後，也曾經暫時拿到非 JSON 的回應，所以頻率太高也會被擋。
+
+**影響**
+- `youbike_official_raw.csv` 只剩零星幾批，交叉核對的樣本少；成功的 16 批和 TDX **完全一致**（976 筆可借車數都相同）。
+- 備援幾乎無效：TDX 再出問題時，大多數時候官方資料也拿不到（11/25 12:15 就是兩邊都失敗）。
+
+**處理方式**
+- 不嘗試繞過防火牆（偽裝瀏覽器、換代理 IP 等）：違反網站的存取限制，而且隨時可能失效。
+- 主要資料本來就是 TDX，TDX 和官方資料一致，所以影響有限；官方來源保留為「能抓到就記」。
+- log 的錯誤訊息改成一行，並標明「被 YouBike 官方防火牆擋下」。
+- 如果真的需要穩定的第二來源，可行的正規做法：
+  1. 改由一台常開的電腦（本機排程）抓官方資料，它沒有被擋。
+  2. 查詢政府資料開放平臺是否有臺南 YouBike 即時資料的正式介接網址（2026-11-27 搜尋時沒有找到）。
+  3. 寫信給 YouBike 或臺南市交通局，詢問學術用途的資料存取方式。
 
 ---
 

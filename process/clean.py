@@ -42,6 +42,12 @@ def main() -> None:
     # 步驟 2：清理
     #   - 刪除重複列（同一站、同一 fetch_time 出現兩次）
     #   - 刪除明顯錯誤的值（負數、超過 capacity）
+    #   - 刪除「停用中」的站的資料：停用的站在 youbike_raw.csv 裡是 0/0，留著會讓模型學到假的 0。
+    #     停用紀錄在 data/raw/station_status.csv（只記狀態「變更」的時間點），用 merge_asof 對回去：
+    #       status = pd.read_csv(ROOT / "data" / "raw" / "station_status.csv", parse_dates=["fetch_time"])
+    #       raw = pd.merge_asof(raw.sort_values("fetch_time"), status.sort_values("fetch_time")[
+    #                 ["fetch_time", "station_id", "in_service"]], on="fetch_time", by="station_id")
+    #       raw = raw[raw["in_service"] != 0]
     #   - 把 fetch_time 對齊到 5 分鐘整點（例如 10:03:12 → 10:05:00），存成 time 欄位
     #     提示：raw["time"] = raw["fetch_time"].dt.round("5min")
 

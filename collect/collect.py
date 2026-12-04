@@ -12,6 +12,9 @@ collect.py — 從交通部 TDX 抓取台南市 YouBike 即時可借車數（跑
     data/raw/youbike_official_raw.csv
                                 fetch_time, station_id, available_bikes, available_spaces, source_update_time
                                 （每次 append；每次都另外記錄 YouBike 官方資料，用來和 TDX 交叉核對）
+    data/raw/station_status.csv fetch_time, station_id, in_service, source
+                                （站點營運狀態的變更紀錄：只有狀態改變時才 append。停用的站照樣寫進
+                                  youbike_raw.csv，是否停用請用這個檔案判斷）
     logs/collect.log            執行紀錄、錯誤訊息、每次 API 回傳的大小（bytes，用來估算點數）
 
 執行方式（在專案根目錄）：
@@ -39,6 +42,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -54,6 +58,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIONS_CSV = ROOT / "data" / "stations.csv"
 RAW_CSV = ROOT / "data" / "raw" / "youbike_raw.csv"
 OFFICIAL_CSV = ROOT / "data" / "raw" / "youbike_official_raw.csv"
+STATUS_CSV = ROOT / "data" / "raw" / "station_status.csv"
 LOG_FILE = ROOT / "logs" / "collect.log"
 
 # 欄位名稱是全組約定，不可更動
@@ -61,6 +66,10 @@ STATION_COLUMNS = ["station_id", "station_name", "lat", "lon", "capacity"]
 RAW_COLUMNS = ["fetch_time", "station_id", "available_bikes", "available_spaces"]
 # YouBike 官方資料的核對用檔案：前 4 欄和 RAW_COLUMNS 相同，多一欄官方的資料更新時間
 OFFICIAL_COLUMNS = RAW_COLUMNS + ["source_update_time"]
+# 站點營運狀態的「變更紀錄」：只有狀態和上一次不同時才多寫一行（第一次看到某站也會寫一行）
+#   in_service：1 = 營運中、0 = 停用（TDX ServiceStatus 不是 1，或官方 status 不是 1）
+#   source：tdx / youbike_official；inferred_from_raw 是 2026-11-27 依舊資料（長時間 0/0）回推的
+STATUS_COLUMNS = ["fetch_time", "station_id", "in_service", "source"]
 
 # ---------------------------------------------------------------------------
 # 參數設定
@@ -92,7 +101,7 @@ TDX_AVAILABILITY_URL = (
 )
 # $select：只取需要的欄位，減少傳輸量（= 省點數）
 STATION_SELECT = "StationUID,StationName,StationPosition,BikesCapacity,ServiceType"
-AVAILABILITY_SELECT = "StationUID,AvailableRentBikes,AvailableReturnBikes,UpdateTime"
+AVAILABILITY_SELECT = "StationUID,AvailableRentBikes,AvailableReturnBikes,ServiceStatus,UpdateTime"
 # $filter 會把每個站寫進網址，網址太長時才拆成多次呼叫（正常情況只需要 1 次）
 MAX_FILTER_CHARS = 6000
 
@@ -151,6 +160,21 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
+def short_text(text: str, limit: int = 150) -> str:
+    """
+    把錯誤回應整理成「一行」寫進 log：HTML 只取 <title>，換行與多餘空白壓成一個空格。
+    （YouBike 官方的 403 會回一整頁 HTML，以前會在 log 裡佔好幾行）
+    """
+    hint = "（被 YouBike 官方防火牆擋下）" if "_Incapsula_Resource" in text else ""
+    m = re.search(r"<title>(.*?)</title>", text, re.I | re.S)
+    if m:
+        text = m.group(1)
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit] + "…"
+    return text + hint
+
+
 def print_sample(name: str, records: list) -> None:
     """印出 API 回傳的第一筆資料，讓組員檢查欄位名稱。"""
     if not records:
@@ -186,7 +210,7 @@ def request_with_retry(method: str, url: str, name: str, count_points: bool, **k
                 )
             if resp.ok:
                 return resp
-            last_error = f"HTTP {resp.status_code}: {resp.text[:200]}"
+            last_error = f"HTTP {resp.status_code}: {short_text(resp.text)}"
             if resp.status_code != 429 and resp.status_code < 500:
                 raise CollectError(f"{name} 請求失敗（不重試）：{last_error}")
 
@@ -229,9 +253,9 @@ def call_api(url: str, name: str, token: str, params: dict) -> list:
     try:
         data = resp.json()
     except ValueError as e:
-        raise CollectError(f"{name} 回傳不是 JSON：{resp.text[:200]}") from e
+        raise CollectError(f"{name} 回傳不是 JSON：{short_text(resp.text)}") from e
     if not isinstance(data, list):
-        raise CollectError(f"{name} 回傳格式不是 list：{str(data)[:200]}")
+        raise CollectError(f"{name} 回傳格式不是 list：{short_text(str(data))}")
     return data
 
 
@@ -358,6 +382,8 @@ def fetch_availability(token: str, station_ids: list[str], fetch_time: str) -> t
                 "station_id": sid,
                 "available_bikes": int(rec["AvailableRentBikes"]),
                 "available_spaces": int(rec["AvailableReturnBikes"]),
+                # TDX ServiceStatus：1 = 正常營運，其他（0 停止營運、2 暫停營運）都當成停用
+                "in_service": to_in_service(rec.get("ServiceStatus")),
             }
         except (KeyError, TypeError, ValueError) as e:
             log.warning("可借車數欄位解析失敗，跳過這筆：%r（%s）", rec, e)
@@ -383,9 +409,9 @@ def fetch_youbike_official(station_ids: list[str], fetch_time: str) -> tuple[lis
     try:
         data = resp.json()
     except ValueError as e:
-        raise CollectError(f"YouBike 官方資料不是 JSON：{resp.text[:200]}") from e
+        raise CollectError(f"YouBike 官方資料不是 JSON：{short_text(resp.text)}") from e
     if not isinstance(data, list):
-        raise CollectError(f"YouBike 官方資料格式不是 list：{str(data)[:200]}")
+        raise CollectError(f"YouBike 官方資料格式不是 list：{short_text(str(data))}")
     by_no = {str(rec.get("station_no")): rec for rec in data if isinstance(rec, dict)}
 
     rows, update_times, missing = [], [], []
@@ -401,6 +427,8 @@ def fetch_youbike_official(station_ids: list[str], fetch_time: str) -> tuple[lis
                 "available_bikes": int(rec["available_spaces"]),
                 "available_spaces": int(rec["empty_spaces"]),
                 "source_update_time": rec.get("updated_at") or "",
+                # 官方 status：1 = 正常，2 = 暫停（停用的站 forbidden_spaces 會等於全部車位）
+                "in_service": to_in_service(rec.get("status")),
             })
         except (KeyError, TypeError, ValueError) as e:
             log.warning("YouBike 官方資料欄位解析失敗，跳過 %s（%s）", sid, e)
@@ -413,6 +441,48 @@ def fetch_youbike_official(station_ids: list[str], fetch_time: str) -> tuple[lis
     if not rows:
         raise CollectError("YouBike 官方資料也沒有可用的資料，這次不寫入")
     return rows, (max(update_times) if update_times else "?")
+
+
+def to_in_service(status) -> int | None:
+    """營運狀態代碼 → 1（營運中）/ 0（停用）；沒有這個欄位或看不懂時回傳 None（這次不記錄）。"""
+    try:
+        return 1 if int(status) == 1 else 0
+    except (TypeError, ValueError):
+        return None
+
+
+def load_last_status() -> dict[str, tuple[str, int]]:
+    """讀 station_status.csv，回傳每站「最新一筆」的 (fetch_time, in_service)。"""
+    last: dict[str, tuple[str, int]] = {}
+    if not STATUS_CSV.exists():
+        return last
+    with open(STATUS_CSV, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            try:
+                item = (row["fetch_time"], int(row["in_service"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+            # 用 fetch_time 比大小，不依賴行的順序（git merge=union 合併後順序可能會亂）
+            if row["station_id"] not in last or item[0] >= last[row["station_id"]][0]:
+                last[row["station_id"]] = item
+    return last
+
+
+def record_status_changes(rows: list[dict], source: str) -> None:
+    """站點營運狀態和上次不同時，append 到 station_status.csv 並在 log 記一行 WARNING。"""
+    last = load_last_status()
+    changes = []
+    for r in rows:
+        sid, status = r["station_id"], r.get("in_service")
+        if status is None or (sid in last and last[sid][1] == status):
+            continue
+        changes.append({"fetch_time": r["fetch_time"], "station_id": sid,
+                        "in_service": status, "source": source})
+        if sid in last:  # 第一次看到的站不算「變更」，只記錄不警告
+            log.warning("STATUS station=%s in_service=%d（%s）",
+                        sid, status, "恢復營運" if status else "停用")
+    if changes:
+        append_raw(changes, STATUS_CSV, STATUS_COLUMNS)
 
 
 def append_raw(rows: list[dict], path: Path = RAW_CSV, columns: list[str] = RAW_COLUMNS) -> None:
@@ -500,6 +570,11 @@ def main(refresh_stations: bool = False) -> None:
         log.error("兩個來源都沒有資料，這次不寫入 youbike_raw.csv")
         return
     append_raw(rows)
+    # 停用的站照樣寫進 youbike_raw.csv（0/0），停用標記另外記在 station_status.csv
+    try:
+        record_status_changes(rows, source)
+    except OSError as e:  # 狀態紀錄失敗不影響主要資料
+        log.error("站點狀態紀錄寫入失敗：%s", e)
 
     log.info("OK fetch_time=%s stations=%d rows=%d source=%s update=%s",
              fetch_time, len(station_ids), len(rows), source, latest_update)

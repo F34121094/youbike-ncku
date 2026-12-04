@@ -7,6 +7,7 @@
 | `stations.csv` | `collect/collect.py`（只在不存在時產生，省 TDX 點數） | 成大周圍 1.5 公里內的站點：station_id, station_name, lat, lon, capacity |
 | `raw/youbike_raw.csv` | `collect/collect.py`（每次 append） | 每 15 分鐘的原始可借車數：fetch_time, station_id, available_bikes, available_spaces（優先用 TDX，TDX 沒資料時用 YouBike 官方資料補上） |
 | `raw/youbike_official_raw.csv` | `collect/collect.py`（每次 append，2026-11-25 起） | YouBike 官方資料，和上面同一個 fetch_time，核對用：fetch_time, station_id, available_bikes, available_spaces, source_update_time |
+| `raw/station_status.csv` | `collect/collect.py`（狀態**改變時**才 append，2026-11-27 起） | 站點營運狀態變更紀錄：fetch_time, station_id, in_service（1 營運中／0 停用）, source（`tdx`／`youbike_official`；`inferred_from_raw` 是依 11/27 以前的 0/0 資料回推的） |
 | `processed/features.csv` | `process/clean.py` | 模型用的特徵表：station_id, time, bikes_now, bikes_15min_ago, bikes_30min_ago, hour, weekday, is_weekend, temperature, is_rain, capacity, bikes_after_30min |
 
 - `stations.csv`、`raw/youbike_raw.csv` 已經是真資料（2026-11-23 開始收集）；`processed/features.csv` 目前只有標題列。
@@ -14,4 +15,8 @@
 - `tools/make_fake_data.py` 也會寫入 `stations.csv` 和 `raw/youbike_raw.csv`，但假資料**不要 commit**。（已有真資料時它會拒絕覆蓋；`collect.py` 看到 FAKE 站點也會拒絕執行。）
 - 請不要手動修改 `raw/youbike_raw.csv` 和 `raw/youbike_official_raw.csv`，它們是原始資料。後續步驟（clean.py 之後）只讀 `youbike_raw.csv`。
 - **已知缺漏**：2026-11-25 07:45 起 TDX 回傳空資料，07:45–12:00 之間只有 08:30 那一批，其他時段 `youbike_raw.csv` 沒有資料，清理時請當成缺值。詳見 [`collect/README.md`](../collect/README.md#疑難排解紀錄tdx-回傳空資料2026-11-25)。
+- **停用的站**：停用的站照樣會寫進 `youbike_raw.csv`（可借、可還都是 0），要不要排除請看 `raw/station_status.csv`。每站取「該 fetch_time 之前最後一筆」狀態即可（`pd.merge_asof`，範例在 `process/clean.py` 步驟 2）。2026-11-27 確認停用的有：
+  - 臺南車站(前站二) `TNN501309034`、臺南車站(前站三) `TNN501305041`：從開始收集（11/23）就一直是 0/0。
+  - 家庭教育中心 `TNN501305005`：11/27 09:15 起停用。
+  - 以上 3 站，TDX `ServiceStatus` 都是 0（停止營運），YouBike 官方 `status` 都是 2，`forbidden_spaces` 等於全部車位。
 - **核對兩個來源**：用 `fetch_time + station_id` 合併兩份檔案。只拿 `collect.log` 裡 `source=tdx` 的批次比較才有意義（`source=youbike_official` 的批次兩份資料本來就一樣）。

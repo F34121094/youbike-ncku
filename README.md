@@ -127,7 +127,7 @@ youbike-ncku/
 ### 1. 下載專案
 
 ```bash
-git clone https://github.com/<帳號>/youbike-ncku.git
+git clone https://github.com/F34121094/youbike-ncku.git
 cd youbike-ncku
 ```
 

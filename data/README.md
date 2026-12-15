@@ -12,7 +12,7 @@
 
 - `stations.csv`、`raw/youbike_raw.csv` 已經是真資料（2026-11-23 開始收集）；`processed/features.csv` 目前只有標題列。
 - 用 `python tools/check_data.py` 可以看資料筆數、每天筆數與缺漏時段。
-- `tools/make_fake_data.py` 也會寫入 `stations.csv` 和 `raw/youbike_raw.csv`，但假資料**不要 commit**。（已有真資料時它會拒絕覆蓋；`collect.py` 看到 FAKE 站點也會拒絕執行。）
+- `tools/make_fake_data.py` 會依負責的步驟寫入 `processed/features.csv`（train、app），只有 raw 是空的時候才會寫 `stations.csv` 和 `raw/youbike_raw.csv`（clean）。假資料的時間都在 2025 年，**不要 commit**。（已有資料時它會拒絕覆蓋；`collect.py` 看到 FAKE 站點也會拒絕執行。）
 - 請不要手動修改 `raw/youbike_raw.csv` 和 `raw/youbike_official_raw.csv`，它們是原始資料。後續步驟（clean.py 之後）只讀 `youbike_raw.csv`。
 - **已知缺漏**：2026-11-25 07:45 起 TDX 回傳空資料，07:45–12:00 之間只有 08:30 那一批，其他時段 `youbike_raw.csv` 沒有資料，清理時請當成缺值。詳見 [`collect/README.md`](../collect/README.md#疑難排解紀錄tdx-回傳空資料2026-11-25)。
 - **停用的站**：停用的站照樣會寫進 `youbike_raw.csv`（可借、可還都是 0），要不要排除請看 `raw/station_status.csv`。每站取「該 fetch_time 之前最後一筆」狀態即可（`pd.merge_asof`，範例在 `process/clean.py` 步驟 2）。2026-11-27 確認停用的有：

@@ -14,7 +14,7 @@ clean.py — 把原始資料整理成「模型可以直接用的特徵表」（�
 執行方式（在專案根目錄）：
     python process/clean.py
 
-沒有真資料時，可以先跑 python tools/make_fake_data.py 產生假資料來開發。
+真資料已經在收集了（2026-11-23 起），請直接用真資料開發。完成後的樣子見 process/README.md。
 """
 
 from pathlib import Path
@@ -48,17 +48,19 @@ def main() -> None:
     #       raw = pd.merge_asof(raw.sort_values("fetch_time"), status.sort_values("fetch_time")[
     #                 ["fetch_time", "station_id", "in_service"]], on="fetch_time", by="station_id")
     #       raw = raw[raw["in_service"] != 0]
-    #   - 把 fetch_time 對齊到 5 分鐘整點（例如 10:03:12 → 10:05:00），存成 time 欄位
-    #     提示：raw["time"] = raw["fetch_time"].dt.round("5min")
+    #   - 把 fetch_time 對齊到 15 分鐘整點（我們每 15 分鐘抓一次），存成 time 欄位
+    #     真資料的 fetch_time 都落在整刻後 0~3 分鐘（例如 10:15:42 → 10:15:00），所以用 floor：
+    #     提示：raw["time"] = raw["fetch_time"].dt.floor("15min")
 
     # 步驟 3：每個站各自補齊時間軸
-    #   - 每站依 time 排序，缺少的 5 分鐘時段用前一筆補（ffill），缺太久的（例如超過 30 分鐘）就不要補
+    #   - 每站依 time 排序，缺少的 15 分鐘時段用前一筆補（ffill），缺太久的（例如超過 30 分鐘）就不要補
+    #     （補齊後，每站相鄰兩列一定剛好差 15 分鐘，下面的「往前 / 往後幾筆」才會對）
 
     # 步驟 4：做特徵（每站分開做，用 groupby("station_id")）
     #   - bikes_now         = 這個時間點的 available_bikes
-    #   - bikes_15min_ago   = 15 分鐘前（往前 3 筆）的 available_bikes
-    #   - bikes_30min_ago   = 30 分鐘前（往前 6 筆）的 available_bikes
-    #   - bikes_after_30min = 30 分鐘後（往後 6 筆）的 available_bikes ← 這是「答案」（預測目標）
+    #   - bikes_15min_ago   = 15 分鐘前（往前 1 筆，shift(1)）的 available_bikes
+    #   - bikes_30min_ago   = 30 分鐘前（往前 2 筆，shift(2)）的 available_bikes
+    #   - bikes_after_30min = 30 分鐘後（往後 2 筆，shift(-2)）的 available_bikes ← 這是「答案」（預測目標）
     #   - hour       = time 的小時（0–23）
     #   - weekday    = 星期幾（0=星期一 … 6=星期日）
     #   - is_weekend = weekday 是 5 或 6 時為 1，否則 0

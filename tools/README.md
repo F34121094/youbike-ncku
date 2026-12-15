@@ -16,26 +16,41 @@ python tools/check_data.py --gap-minutes 30 --budget 3
 
 ---
 
-## make_fake_data.py — 產生假資料
+## make_fake_data.py — 依負責的步驟產生假資料
 
-`make_fake_data.py` 產生「假的」站點與可借車數資料（10 站、3 天、每 5 分鐘一筆，白天車少、晚上車多），讓負責 clean / train / app 的組員在還沒有真資料時就能先開發。
+每一步只透過檔案交接，但上一步還沒做完時，下一步就沒有輸入可用。這支程式會先問你**負責哪一步**，再產生你需要的「上一步的輸出」：
 
-### 輸入
-不需要輸入檔。可選參數：`--force`（已有資料時強制覆蓋）、`--seed 42`（亂數種子）。
+```bash
+python tools/make_fake_data.py               # 會問：1. clean  2. train  3. app
+python tools/make_fake_data.py --role train  # 直接指定，不問
+```
 
-### 輸出
-格式和 `collect.py` 產生的真資料完全一樣：
-
-| 檔案 | 欄位 | 行數 |
+| 你負責 | 產生的假資料 | 說明 |
 |---|---|---|
-| `data/stations.csv` | station_id, station_name, lat, lon, capacity | 10 站 + 標題列 = 11 行 |
-| `data/raw/youbike_raw.csv` | fetch_time, station_id, available_bikes, available_spaces | 8,640 筆 + 標題列 = 8,641 行 |
+| 1. clean | （通常不產生） | 真資料已經在收了，直接用真資料開發。只有 `data/raw/youbike_raw.csv` 是空的時候，才產生 10 個假站點（`FAKE001`～`FAKE010`）、每 15 分鐘一批的原始資料 |
+| 2. train | `data/processed/features.csv` | 用 `data/stations.csv` 的真站點，7 天、每 15 分鐘一列 |
+| 3. app | `features.csv`、`models/model.joblib`、`results/metrics.csv`、`results/predictions.csv` | features.csv 已有資料就沿用；再用它訓練一個小模型（baseline、linear_regression、random_forest）產生其餘三個檔案 |
 
-假站點的 station_id 是 `FAKE001` ~ `FAKE010`，一看就知道是假的。
+其他參數：`--days 7`（天數）、`--seed 42`（亂數種子，同一個種子產生同樣的資料）、`--force`（檔案已有資料時強制覆蓋，平常不要用）。
+
+### 假資料怎麼產生的
+- **時間**：從 2025-01-06（星期一）00:00 開始，每 15 分鐘一筆，和 collect.py 的頻率一樣。**假資料的時間一律在 2025 年**（真資料從 2026-11-23 開始），一看就知道是假的。
+- **車數**：`容量 × (每天的規律 + 每站偏差 + 延續的雜訊 + 下雨效果)`，再限制在 0～容量之間。
+  - 每天的規律：餘弦曲線，平日凌晨 1 點約 85% 有車、下午 1 點約 15%（學生白天把車騎走）；週末起伏比較小（35%～65%）。
+  - 每站偏差：每站固定多或少 0～10%，各站才不會一模一樣。
+  - 延續的雜訊：`這次雜訊 = 0.5 × 上次雜訊 + 隨機值`，車數會慢慢飄動，不會每 15 分鐘亂跳。
+  - 下雨時車多 10%（沒人騎）。
+- **天氣**：台南冬天的溫度曲線（清晨約 16°C、下午約 25°C），平均約一天下一場 1～3 小時的雨。
+- **特徵**：同一站往前 1 / 2 筆 = 15 / 30 分鐘前，往後 2 筆 = 30 分鐘後（答案），和 clean.py 的規則一樣。
 
 ### 做完的檢查方式
-1. 執行 `python tools/make_fake_data.py`，畫面顯示「已產生 … 10 站」「已產生 … 8640 筆」。
-2. 兩個檔案的第一列和上表欄位完全一樣。
-3. 抽查同一站：中午的 available_bikes 明顯比半夜少；每一列 available_bikes + available_spaces = capacity。
-4. 如果 data/ 裡已經有真資料，程式會拒絕覆蓋（這是保護機制）。
-5. ⚠️ 假資料不要 commit！用完執行 `git checkout -- data/` 還原。
+1. `--role train`：畫面顯示「已產生 data\processed\features.csv（約 40,000 筆…）」，第一列和 `process/README.md` 的欄位一樣。
+2. `--role app`：另外產生 3 個檔案；`results/metrics.csv` 裡 linear_regression / random_forest 的 MAE 比 baseline 小。
+3. 再跑一次會拒絕覆蓋（保護組員的成果），要覆蓋加 `--force`。
+
+### ⚠️ 假資料不要 commit
+用完還原：
+```bash
+git checkout -- data/processed/features.csv
+```
+`models/model.joblib`、`results/metrics.csv`、`results/predictions.csv` 直接刪掉。commit 前用 `git status` 確認沒有它們（或確認裡面的時間不是 2025 年）。

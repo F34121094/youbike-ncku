@@ -16,7 +16,7 @@
 | 4. 做網站 | `app/app.py` | 用 Streamlit 做網頁，在地圖上顯示每站的預測結果 |
 
 每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
-還沒有真資料時，可以先用 `tools/make_fake_data.py` 產生假資料來開發。
+上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
 
 ## 資料夾說明
 
@@ -88,7 +88,7 @@ youbike-ncku/
 | 欄位 | 型態 | 說明 |
 |---|---|---|
 | station_id | 文字 | 站點代碼 |
-| time | 時間 | 對齊到 5 分鐘整點的時間（`YYYY-MM-DD HH:MM:SS`） |
+| time | 時間 | 對齊到 15 分鐘整點的時間（`YYYY-MM-DD HH:MM:SS`，例如 10:15:42 → 10:15:00） |
 | bikes_now | 整數 | 現在的可借車數 |
 | bikes_15min_ago | 整數 | 15 分鐘前的可借車數 |
 | bikes_30min_ago | 整數 | 30 分鐘前的可借車數 |
@@ -185,13 +185,13 @@ python tools/check_data.py       # 檢查資料筆數、缺漏時段、累計用
 ### 6. 其他步驟
 
 ```bash
-python tools/make_fake_data.py   # 還沒有真資料時，先產生假資料
+python tools/make_fake_data.py   # 上一步還沒做完時，產生你需要的假資料（會問你負責哪一步）
 python process/clean.py          # 整理資料 → data/processed/features.csv
 python model/train.py            # 訓練模型 → models/、results/
 streamlit run app/app.py         # 開啟網站（瀏覽器會自動打開）
 ```
 
-> ⚠️ 假資料請不要 commit 上傳。用完想還原成空檔案：`git checkout -- data/`
+> ⚠️ 假資料（時間在 2025 年）請不要 commit 上傳。還原方式見 [`tools/README.md`](tools/README.md#make_fake_datapy--依負責的步驟產生假資料)。
 
 ## 如何用 GitHub Actions 自動抓資料（不需要常開電腦）
 

@@ -12,6 +12,16 @@
 | `results/metrics.csv` | model_name, mae |
 | `results/predictions.csv` | station_id, time, actual, predicted |
 
+各檔案完成後的樣子見 [`process/README.md`](../process/README.md)（features.csv）和 [`model/README.md`](../model/README.md)（model.joblib、metrics.csv、predictions.csv）。
+
+`clean.py`、`train.py` 還沒做完時，先產生全部的假輸入來開發（用 `stations.csv` 的真站點，地圖位置是對的；時間在 2025 年）：
+
+```bash
+python tools/make_fake_data.py --role app
+```
+
+如果 `features.csv` 已經有真資料，它會沿用真資料，只產生 model 和 results。
+
 ## 輸出
 不產生檔案，輸出是網頁畫面。
 

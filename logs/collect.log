@@ -10825,3 +10825,6 @@
 2026-12-18 17:16:01 [ERROR] YouBike 官方：YouBikeOfficial 重試 3 次仍失敗：ConnectionError: HTTPSConnectionPool(host='apis.youbike.com.tw', port=443): Max retries exceeded with url: /json/station-yb2.json (Caused by NameResolutionError("HTTPSConnection(host='apis.youbike.com.tw', port=443): Failed to resolve 'apis.youbike.com.tw' ([Errno -2] Name or service not known)"))
 2026-12-18 17:16:01 [WARNING] STATUS station=TNN501305005 in_service=1（恢復營運）
 2026-12-18 17:16:01 [INFO] OK fetch_time=2026-12-18 17:15:44 stations=61 rows=61 source=tdx update=2026-12-18T17:15:32+08:00
+2026-12-18 17:30:50 [INFO] API name=Availability status=200 bytes=12089 attempt=1
+2026-12-18 17:30:51 [ERROR] YouBike 官方：YouBikeOfficial 請求失敗（不重試）：HTTP 403: 403 Forbidden
+2026-12-18 17:30:51 [INFO] OK fetch_time=2026-12-18 17:30:49 stations=61 rows=61 source=tdx update=2026-12-18T17:30:32+08:00

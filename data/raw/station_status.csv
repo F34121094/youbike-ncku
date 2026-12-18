@@ -61,3 +61,4 @@ fetch_time,station_id,in_service,source
 2026-11-23 20:55:17,TNN501321085,1,inferred_from_raw
 2026-11-23 20:55:17,TNN501321088,1,inferred_from_raw
 2026-11-27 09:15:29,TNN501305005,0,inferred_from_raw
+2026-12-18 17:15:44,TNN501305005,1,tdx

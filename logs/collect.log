@@ -10779,3 +10779,6 @@
 2026-12-18 13:45:37 [INFO] API name=Availability status=200 bytes=12091 attempt=1
 2026-12-18 13:45:38 [ERROR] YouBike 官方：YouBikeOfficial 請求失敗（不重試）：HTTP 403: 403 Forbidden（被 YouBike 官方防火牆擋下）
 2026-12-18 13:45:38 [INFO] OK fetch_time=2026-12-18 13:45:35 stations=61 rows=61 source=tdx update=2026-12-18T13:45:32+08:00
+2026-12-18 14:01:17 [INFO] API name=Availability status=200 bytes=12091 attempt=1
+2026-12-18 14:01:18 [ERROR] YouBike 官方：YouBikeOfficial 請求失敗（不重試）：HTTP 403: 403 Forbidden（被 YouBike 官方防火牆擋下）
+2026-12-18 14:01:18 [INFO] OK fetch_time=2026-12-18 14:01:15 stations=61 rows=61 source=tdx update=2026-12-18T14:01:02+08:00

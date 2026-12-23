@@ -18,7 +18,7 @@
 每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
 上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
 
-## 網站「有 bike」（版本 3.1）
+## 網站「有 bike」（版本 3.2）
 
 **直接使用：https://1151-ncku-yo-bike.streamlit.app/**（電腦、手機都可以）
 
@@ -59,6 +59,7 @@ youbike-ncku/
 ├── collect/collect.py         ← 步驟 1：抓資料
 ├── collect/fetch_weather.py   ← 步驟 2 之前：抓天氣（Open-Meteo，免金鑰、不花 TDX 點數）
 ├── process/clean.py           ← 步驟 2：整理資料
+├── process/usual.py           ← 算出各站平常一天的車數（網站的走勢圖用）
 ├── collect/fetch_map_data.py  ← 抓 OpenStreetMap 道路與地點（網站的路線規劃用，抓一次就好）
 ├── model/bike_model.py        ← 最終模型的程式（train.py 和 app 共用）
 ├── model/train.py             ← 步驟 3：訓練模型

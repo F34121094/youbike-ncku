@@ -99,6 +99,7 @@ def snapshot(model, stations: pd.DataFrame) -> dict:
         temperature, is_rain = current_weather(time)
     except (requests.RequestException, ValueError, KeyError, IndexError):
         temperature, is_rain = np.nan, 0  # 模型可以接受氣溫是空值
+    weather = None if np.isnan(temperature) else {"temperature": round(temperature), "rain": bool(is_rain)}
 
     df = stations.merge(status, on="station_id", how="left")
     df["in_service"] = df["in_service"].eq(True) & df["bikes"].notna()
@@ -106,4 +107,4 @@ def snapshot(model, stations: pd.DataFrame) -> dict:
     total = df["bikes"] + df["spaces"]
     df["bikes_30"] = np.minimum(predict(model, df, time, temperature, is_rain), total)
     df["spaces_30"] = total - df["bikes_30"]
-    return {"time": f"{time:%Y-%m-%d %H:%M}", "is_live": is_live, "stations": df}
+    return {"time": f"{time:%Y-%m-%d %H:%M}", "is_live": is_live, "weather": weather, "stations": df}

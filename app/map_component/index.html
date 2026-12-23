@@ -44,12 +44,14 @@ button { cursor: pointer; border: 0; background: none; }
 [hidden] { display: none !important; }
 #map { position: absolute; inset: 0; }
 #map.picking canvas { cursor: crosshair; }
+#rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }  /* 在地圖上面、資訊卡下面 */
 
 #panel { position: absolute; top: 16px; left: 16px; width: 372px; max-height: calc(100% - 32px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #panel > * { pointer-events: auto; flex: none; }
 #panel > .scroll { flex: 0 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
   scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.scroll > * { flex: none; }  /* 內容太長時用捲的，不要把卡片壓扁 */
 .brand { display: flex; align-items: center; gap: 14px; align-self: flex-start; --halo: 0 0 3px var(--ground), 0 0 6px var(--ground), 0 0 12px var(--ground); }
 /* 網站標誌：「有」放在橘色圓形裡，像路線圖上的車站，尺寸都跟著 font-size 縮放。
    標題沒有底色，字的顏色跟著深淺色換，外圍加一圈底色的光暈，疊在地圖上才看得清楚 */
@@ -57,6 +59,12 @@ button { cursor: pointer; border: 0; background: none; }
 .logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--brand); color: var(--ink); text-shadow: none; }
 .status { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.35; text-shadow: var(--halo); }
 .status.stale { color: var(--warn); }
+.weather { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.weather svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.weather .drop { animation: drip 1.2s linear infinite; }
+.weather .drop:nth-of-type(2) { animation-delay: -.4s; }
+.weather .drop:nth-of-type(3) { animation-delay: -.8s; }
+@keyframes drip { 0% { opacity: 0; transform: translateY(-2px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } }
 .card { background: var(--panel); padding: 14px 16px; }
 
 /* 起點與目的地：一條線連起來的兩個站 */
@@ -129,6 +137,20 @@ tbody th { font-size: 15px; color: var(--text); }
 #tip .name { font-size: 17px; padding: 9px 14px; }
 #tip .body { padding: 2px 14px 12px; }
 #tip td { font-size: 24px; }
+/* 平常一天的走勢：電腦在右側，手機接在站點卡片裡 */
+.usual { position: absolute; right: 16px; width: min(380px, calc(100vw - 420px)); padding: 0; }
+.usual h3 { margin: 0; padding: 12px 16px 8px; font-size: 17px; font-weight: 900; line-height: 1.3; background: var(--sign); color: var(--sign-text); border-bottom: 5px solid var(--brand); }
+.usual .plot { position: relative; margin: 10px 12px 0; touch-action: pan-y; }
+.usual svg { display: block; width: 100%; overflow: visible; }
+.usual text { font-size: 12px; fill: var(--muted); }
+.usual .grid { stroke: var(--line); stroke-width: 1; }
+.usual .curve { fill: none; stroke: var(--text); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.usual .now { fill: var(--c); stroke: var(--text); stroke-width: 4; }
+.usual .now-text { font-size: 16px; font-weight: 800; fill: var(--text); stroke: var(--panel); stroke-width: 5; paint-order: stroke; }
+.usual .cross { stroke: var(--muted); stroke-width: 1; }
+.usual .spot { fill: var(--text); stroke: var(--panel); stroke-width: 2; }
+.usual p { margin: 0; padding: 6px 16px 12px; font-size: 13px; color: var(--muted); }
+.usual p b { color: var(--text); }
 .actions { display: flex; gap: 8px; margin-top: 12px; }
 .actions button { flex: 1; height: 44px; background: var(--text); color: var(--panel); font-weight: 700; }
 
@@ -188,6 +210,7 @@ tbody th { font-size: 15px; color: var(--text); }
 #rider .wheel { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
+  .weather .drop { animation: none; }
   #splash #intro *, #splash #rider * { animation: none; }
   #splash #intro .word, #splash #intro .lit { opacity: 1; }
 }
@@ -268,6 +291,7 @@ tbody th { font-size: 15px; color: var(--text); }
     background: var(--tray); touch-action: none; }
   #grab::before { content: ""; display: block; width: 44px; height: 5px; margin: 0 auto; background: var(--muted); }
   .actions button { height: 46px; }
+  .usual { position: static; width: auto; margin: 14px -16px -14px; }
   .maplibregl-ctrl-bottom-right { bottom: var(--sheet, 0px); }
 }
 @media (max-width: 370px) { .logo { font-size: 20px; } .brand { gap: 7px; } .tools button { width: 40px; } }
@@ -290,6 +314,7 @@ tbody th { font-size: 15px; color: var(--text); }
   <p id="splash-text" role="status">正在載入必要資料</p>
 </div>
 <div id="map"></div>
+<canvas id="rain" aria-hidden="true" hidden></canvas>
 
 <div id="panel">
   <div class="brand">
@@ -342,6 +367,7 @@ tbody th { font-size: 15px; color: var(--text); }
     <section>
     <h3>查站點</h3>
     <p id="guide-station"></p>
+    <p>點了站點還會看到走勢圖：線是這一站平常一天的平均，大圓點是現在的數量。</p>
     </section>
     <section>
     <h3>規劃路線</h3>
@@ -364,6 +390,7 @@ tbody th { font-size: 15px; color: var(--text); }
   </div>
 </dialog>
 <div class="card station" id="tip" hidden></div>
+<section class="card usual" id="usual" hidden></section>
 <div id="legend"><span style="--c:var(--low)">0–2</span><span style="--c:var(--mid)">3–5</span><span style="--c:var(--good)">6 以上</span><span style="--c:var(--off)">暫停</span></div>
 
 <script>
@@ -386,7 +413,7 @@ const FONT = ["Noto Sans Bold"];
 const state = { stations: [], what: "bikes", when: "now", station: null, hover: null, active: null,
                 points: { from: null, to: null }, request: null, route: null, chosen: 0, open: true, waiting: false };
 const phone = matchMedia("(max-width: 760px)");
-let places = [], map = null, mapReady = false;
+let places = [], usual = null, map = null, mapReady = false;
 
 // ---------- 載入畫面 ----------
 /** 進度依實際完成的步驟前進：底圖樣式、底圖畫好、車數資料；步驟之間慢慢往前補，但不會超過下一步 */
@@ -468,7 +495,10 @@ function update(args) {
   const texts = args.is_live ? [`${args.time.slice(11)} 更新`, `預測平均誤差 ${args.mae.toFixed(1)} 台`]
                              : ["連不上即時資料", `顯示 ${args.time.slice(5)} 的紀錄`];
   s.replaceChildren(...texts.map(textContent => el("span", { textContent })));
+  if (args.weather || rain.preview) s.append(weatherTag(rain.preview ? { ...args.weather, rain: true, preview: true } : args.weather));
+  rain.set(rain.preview || !!args.weather?.rain);
   s.classList.toggle("stale", !args.is_live);
+  state.time = args.time; state.live = args.is_live;
   if (args.route && args.route.id === state.request) {
     const fresh = state.waiting;
     state.route = args.route; state.waiting = false;
@@ -488,6 +518,59 @@ function el(tag, props = {}, ...children) {
   n.append(...children.filter(c => c != null));
   return n;
 }
+/** 天氣：只顯示模型有用到的氣溫和有沒有下雨 */
+function weatherTag({ temperature, rain, preview }) {
+  const tag = el("span", { className: "weather", title: "預測時會參考的天氣" });
+  tag.innerHTML = rain
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4.5 4.5 0 0 1 .3-9A5.5 5.5 0 0 1 17.8 6.5 3.8 3.8 0 0 1 17.5 14z"/><g><path class="drop" d="M8 18v2.5"/><path class="drop" d="M12.5 18v2.5"/><path class="drop" d="M17 18v2.5"/></g></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 14.5V5a2.5 2.5 0 0 0-5 0v9.5a4.5 4.5 0 1 0 5 0zM12 9v9"/></svg>';
+  tag.append(`${temperature == null ? "" : `${temperature}°C `}${rain ? "下雨" : "沒下雨"}${preview ? "（預覽）" : ""}`);
+  return tag;
+}
+/** 下雨時在地圖上畫淡淡的雨絲和地面的漣漪。網址加上 ?rain 可以預覽 */
+const rain = {
+  preview: (() => { try { return new URLSearchParams(parent.location.search).has("rain"); } catch { return false; } })(),
+  on: false, drops: [], rings: [], last: 0,
+  set(on) {
+    on = on && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (on === this.on) return;
+    this.on = on;
+    $("rain").hidden = !on;
+    if (on) requestAnimationFrame(t => this.frame(t));
+  },
+  frame(t) {
+    if (!this.on) return;
+    requestAnimationFrame(n => this.frame(n));
+    if (t - this.last < 30) return;  // 每秒約 30 格就夠，手機比較省電
+    const dt = Math.min(t - this.last, 60) / 1000, box = $("rain"), W = box.clientWidth, H = box.clientHeight;
+    this.last = t;
+    if (!W || !H) return;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (box.width !== Math.round(W * ratio) || box.height !== Math.round(H * ratio)) { box.width = Math.round(W * ratio); box.height = Math.round(H * ratio); }
+    const g = box.getContext("2d"), color = theme.name === "dark" ? "190,215,235" : "60,95,125";
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.lineCap = "round";
+    const count = Math.round(Math.min(W * H / 7000, 160)), slant = -.16;
+    while (this.drops.length < count) this.drops.push({ x: Math.random() * (W + H * .2), y: Math.random() * H, near: Math.random() });
+    this.drops.length = count;
+    for (const d of this.drops) {  // near 越大越近：比較長、快、明顯
+      const speed = 650 + 550 * d.near, size = 12 + 16 * d.near;
+      d.y += speed * dt; d.x += speed * dt * slant;
+      if (d.y > H + size) { d.y = -size - Math.random() * 80; d.x = Math.random() * (W + H * .2); }
+      g.strokeStyle = `rgba(${color},${.18 + .27 * d.near})`; g.lineWidth = 1 + .6 * d.near;
+      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - size * slant, d.y - size); g.stroke();
+    }
+    if (Math.random() < count * dt * .35) this.rings.push({ x: Math.random() * W, y: H * (.2 + .8 * Math.random()), age: 0 });
+    this.rings = this.rings.filter(r => (r.age += dt / .6) < 1);
+    const flat = map ? Math.max(Math.cos(map.getPitch() * Math.PI / 180), .4) : .6;  // 立體視角時壓扁，看起來才像在地上
+    g.lineWidth = 1.2;
+    for (const r of this.rings) {
+      g.strokeStyle = `rgba(${color},${.5 * (1 - r.age)})`;
+      g.beginPath(); g.ellipse(r.x, r.y, 2 + 9 * r.age, (2 + 9 * r.age) * flat, 0, 0, 7); g.stroke();
+    }
+  },
+};
 const meters = m => m >= 1000 ? `${(m / 1000).toFixed(1)} 公里` : `${m} 公尺`;
 const valueOf = s => Math.round(s[state.what + (state.when === "30" ? "_30" : "")]);
 
@@ -638,9 +721,10 @@ function setHover(id) {
   renderTip();
 }
 function renderStation() {
-  const box = $("station"), s = state.stations.find(x => x.id === state.station);
+  const box = $("station"), s = state.stations.find(x => x.id === state.station), scroll = $("sheet").scrollTop;
   box.hidden = !s;
-  if (!s) return syncSheet();
+  if (!s) { renderUsual(); return syncSheet(); }
+  if (box.contains($("usual"))) document.body.insertBefore($("usual"), $("legend"));  // 先移出來，換內容時才不會被刪掉
   const close = el("button", { className: "icon close", "aria-label": "關閉", onclick: () => { state.station = null; renderStation(); drawStations(); } });
   close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const parts = [close, ...stationInfo(s)];  // 最後一個是內容區，按鈕加在裡面
@@ -649,8 +733,75 @@ function renderStation() {
     el("button", { textContent: "從這裡出發", onclick: () => setPoint("from", point) }),
     el("button", { textContent: "去這裡", onclick: () => setPoint("to", point) })));
   box.replaceChildren(...parts);
+  if (phone.matches) parts.at(-1).append($("usual"));
+  syncSheet();  // 先展開資訊卡，走勢圖才量得到寬度
+  renderUsual();
   syncSheet();
+  $("sheet").scrollTop = scroll;  // 每分鐘更新時，停在使用者正在看的地方
 }
+
+// ---------- 平常一天的走勢 ----------
+/** 折線是這一站平日（或週末）各時段的平均，大圓點是現在的數量 */
+function renderUsual() {
+  const box = $("usual"), s = state.stations.find(x => x.id === state.station);
+  const date = new Date((state.time || "").replace(" ", "T")), weekend = [0, 6].includes(date.getDay());
+  const values = s && usual?.stations[s.id]?.[weekend ? "weekend" : "weekday"]?.[state.what];
+  box.hidden = !values;
+  if (!values) return;
+  box.style.top = phone.matches ? "" : `${$("view").getBoundingClientRect().bottom + 10}px`;
+  const day = weekend ? "週末" : "平日", what = state.what === "bikes" ? "可借車" : "可還位", unit = state.what === "bikes" ? "台" : "個";
+  const plot = el("div", { className: "plot" });
+  const low = values.indexOf(Math.min(...values)), clock = i => `${String(i >> 1).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
+  box.replaceChildren(el("h3", { textContent: `${day}平均${what}` }), plot,
+    el("p", {}, `線是平均，圓點是${state.live ? "現在" : "紀錄當時"}。平均最少在 `, el("b", { textContent: clock(low) }), `，約 ${Math.round(values[low])} ${unit}。`,
+      el("br"), `依 ${usual.from}–${usual.to} 的紀錄`));
+
+  const now = s[state.what], W = plot.clientWidth, H = phone.matches ? 130 : 160, left = 26, right = 10, top = 24, bottom = 22;
+  const peak = Math.max(...values, now, 4), step = [2, 5, 10, 20, 25, 50].find(n => n * 4 >= peak) || 100, max = Math.ceil(peak / step) * step;
+  const x = hour => left + (W - left - right) * hour / 24, y = v => H - bottom - (H - top - bottom) * v / max;
+  const at = i => [x(i / 2 + .125), y(values[i])];  // 每段是 :00 和 :15（或 :30 和 :45）兩次的平均，所以點放在中間
+  const svg = (tag, props, text) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(props)) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": `${s.name}${day}平均${what}，最少在 ${clock(low)}，約 ${Math.round(values[low])} ${unit}` });
+  for (let v = 0; v <= max; v += step)
+    chart.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(v), y2: y(v) }), svg("text", { x: left - 7, y: y(v) + 4, "text-anchor": "end" }, v));
+  for (const h of [0, 6, 12, 18, 24]) chart.append(svg("text", { x: x(h), y: H - 4, "text-anchor": "middle" }, h));
+  chart.append(svg("polyline", { class: "curve", points: values.map((_, i) => at(i).join()).join(" ") }));
+  const big = svg("g", {});
+  if (s.in_service) {
+    const px = x(date.getHours() + date.getMinutes() / 60), py = y(now), text = `${state.live ? "現在" : "當時"} ${now}`;
+    const dot = svg("circle", { class: "now", cx: px, cy: py, r: 8 }), tx = Math.min(Math.max(px, left + 26), W - right - 26);
+    // 文字放在圓點上方；會壓到折線時改放下方，下方也放不下就放到折線上面
+    const near = values.map((_, i) => at(i)).filter(([a]) => Math.abs(a - tx) < 34).map(([, b]) => b);
+    const hits = near.some(b => b > py - 34 && b < py - 6);
+    const ty = !hits ? py - 15 : py + 26 < H - bottom ? py + 26 : Math.min(...near) - 12;
+    dot.style.setProperty("--c", now <= 2 ? "#ff6b5e" : now <= 5 ? "#f5b83d" : "#4fc487");
+    big.append(dot, svg("text", { class: "now-text", x: tx, y: ty, "text-anchor": "middle" }, text));
+  }
+  // 滑鼠移過去（或手指按著）看各時段的平均
+  const cross = svg("g", { visibility: "hidden" }), line = svg("line", { class: "cross", y1: top - 6, y2: H - bottom }), spot = svg("circle", { class: "spot", r: 5 });
+  const label = svg("text", { class: "now-text", y: 10, "text-anchor": "middle" });
+  cross.append(line, spot, label);
+  chart.append(big, cross);
+  plot.append(chart);
+  const show = e => {
+    const hour = (e.clientX - plot.getBoundingClientRect().left - left) / (W - left - right) * 24;
+    const i = Math.min(Math.max(Math.round((hour - .125) * 2), 0), values.length - 1), [px, py] = at(i);
+    line.setAttribute("x1", px); line.setAttribute("x2", px);
+    spot.setAttribute("cx", px); spot.setAttribute("cy", py);
+    label.textContent = `${clock(i)} 平均 ${Math.round(values[i])} ${unit}`;
+    label.setAttribute("x", Math.min(Math.max(px, left + 58), W - right - 58));
+    cross.setAttribute("visibility", "visible"); big.lastChild?.setAttribute("visibility", "hidden");
+  };
+  const hide = () => { cross.setAttribute("visibility", "hidden"); big.lastChild?.setAttribute("visibility", "visible"); };
+  plot.onpointermove = plot.onpointerdown = show;
+  plot.onpointerleave = plot.onpointercancel = hide;
+}
+addEventListener("resize", () => { if (state.station) renderStation(); });
 
 // ---------- 路線卡片 ----------
 // ---------- 用 Google 地圖導航 ----------
@@ -919,6 +1070,8 @@ function setupMap() {
     $("sheet").scrollTop = 0;
     if (phone.matches && e.point.y > innerHeight - $("sheet").offsetHeight - 30)  // 站點被資訊卡蓋住時，把地圖往上移
       map.panBy([0, e.point.y - (innerHeight - $("sheet").offsetHeight) + 70]);
+    const chart = $("usual").getBoundingClientRect();  // 電腦：站點被右側的走勢圖蓋住時，把地圖往左移
+    if (!phone.matches && e.point.x > chart.left - 30 && chart.width && e.point.y < chart.bottom + 30) map.panBy([e.point.x - chart.left + 60, 0]);
   });
   map.on("mousemove", e => {
     if (!mapReady || e.originalEvent.buttons) return;  // 拖曳地圖時不顯示
@@ -960,6 +1113,7 @@ $("guide-close").onclick = () => $("guide").close();
 $("guide").addEventListener("click", e => { if (e.target === $("guide")) $("guide").close(); });  // 點旁邊的空白處關閉
 
 // ---------- 啟動 ----------
+fetch("usual.json").then(r => r.json()).then(u => { usual = u; if (state.station) renderStation(); }).catch(() => {});
 fetch("places.json").then(r => r.json()).then(p => { places = p; }).catch(() => {});
 /** Streamlit 一開始會把這個頁面藏起來（大小是 0），這時建立地圖會變成預設的 400×300，
     而且 MapLibre 會忽略第一次的大小變化，畫面就只剩一小塊。所以等有大小才建立，之後大小不合也馬上修正 */

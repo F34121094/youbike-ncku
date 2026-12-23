@@ -5,6 +5,7 @@ app.py — 「有 bike」成大周圍 YouBike 地圖：即時車數、30 分鐘�
     data/stations.csv                    站點
     data/roads.json                      道路（collect/fetch_map_data.py）
     app/map_component/places.json        可以搜尋的地點（collect/fetch_map_data.py）
+    app/map_component/usual.json         各站平常一天的車數（process/usual.py）
     models/model.joblib                  模型（model/train.py）
     results/metrics.csv                  模型誤差（model/train.py）
     YouBike 官方 API、Open-Meteo         即時車數與天氣
@@ -85,6 +86,6 @@ if request.get("from") and request.get("to"):
 bike_map(
     stations=table.rename(columns={"station_id": "id", "station_name": "name"}).round(
         {"bikes_30": 1, "spaces_30": 1}).to_dict("records"),
-    time=snap["time"], is_live=snap["is_live"], route=route,
+    time=snap["time"], is_live=snap["is_live"], weather=snap["weather"], route=route,
     mae=load_mae(), key="map",
 )

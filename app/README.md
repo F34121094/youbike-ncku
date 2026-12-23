@@ -3,6 +3,8 @@
 ## 功能
 - **立體地圖**：成大周圍所有站點，可以切換「可借車／可還位」和「現在／30 分鐘後」。
 - **滑鼠移到站點或點站點**：現在的車數、空位，以及 30 分鐘後的預測；可能缺車或沒空位時會提醒。
+- **平常一天的走勢**：點站點後，用折線顯示這一站平日或週末的平均，大圓點是現在的數量。電腦在右側，手機在資訊卡裡往下捲。
+- **天氣**：標題旁邊顯示模型用到的氣溫和有沒有下雨；下雨時地圖上會有雨絲，網址加上 `?rain` 可以預覽。
 - **路線規劃**：選起點和目的地（搜尋、點地圖或用自己的位置），列出「走到哪站借車 → 騎到哪站還車 → 走到目的地」的距離與時間。
   - **最快**、**騎小路**（盡量避開大路）、**少走路** 三種，結果一樣時合併成一張。
   - 會用預測估計「走到的時候」還有沒有車、有沒有空位，避開快沒車的站。
@@ -17,6 +19,7 @@
 | `live.py` | YouBike 官方即時車數、Open-Meteo 天氣、模型預測 |
 | `routing.py` | 路線規劃（OpenStreetMap 道路 + Dijkstra） |
 | `map_component/index.html` | 整個畫面（MapLibre 地圖） |
+| `map_component/usual.json` | 各站平常一天的車數與空位（`process/usual.py` 產生） |
 | `map_component/places.json` | 可以搜尋的地點（`collect/fetch_map_data.py` 產生） |
 
 輸入檔：`data/stations.csv`、`data/roads.json`、`models/model.joblib`、`results/metrics.csv`。

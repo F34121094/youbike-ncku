@@ -18,7 +18,7 @@
 每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
 上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
 
-## 網站「有 bike」（版本 3.0）
+## 網站「有 bike」（版本 3.1）
 
 **直接使用：https://1151-ncku-yo-bike.streamlit.app/**（電腦、手機都可以）
 
@@ -35,7 +35,7 @@
 
 <img src="docs/images/v2/phone_lobby.PNG" width="240" alt="手機首頁"> <img src="docs/images/v2/phone_little_road.PNG" width="240" alt="手機上的騎小路路線">
 
-（截圖是 2.0 版的外觀，3.0 的新截圖會再補上）
+（截圖是 2.0 版的外觀，3.1 的新截圖會再補上）
 
 👉 操作方式見 **[使用說明書](docs/user-guide.md)**，外觀怎麼一路改過來見 **[改版歷程](docs/design-history.md)**
 

@@ -51,10 +51,10 @@ button { cursor: pointer; border: 0; background: none; }
 #panel > .scroll { flex: 0 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
   scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 .brand { display: flex; align-items: center; gap: 14px; align-self: flex-start; --halo: 0 0 3px var(--ground), 0 0 6px var(--ground), 0 0 12px var(--ground); }
-/* 網站標誌：「有」放在橘色圓角方塊裡，尺寸都跟著 font-size 縮放。
+/* 網站標誌：「有」放在橘色圓形裡，像路線圖上的車站，尺寸都跟著 font-size 縮放。
    標題沒有底色，字的顏色跟著深淺色換，外圍加一圈底色的光暈，疊在地圖上才看得清楚 */
 .logo { margin: 0; flex: none; display: flex; align-items: center; gap: .28em; font-size: 32px; font-weight: 900; line-height: 1; color: var(--text); text-shadow: var(--halo); }
-.logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: .4em; background: var(--brand); color: var(--ink); text-shadow: none; }
+.logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--brand); color: var(--ink); text-shadow: none; }
 .status { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.35; text-shadow: var(--halo); }
 .status.stale { color: var(--warn); }
 .card { background: var(--panel); padding: 14px 16px; }
@@ -145,8 +145,52 @@ tbody th { font-size: 15px; color: var(--text); }
 #splash { position: absolute; inset: 0; z-index: 20; background: var(--ink); color: #fff; display: flex; flex-direction: column;
   align-items: center; justify-content: center; padding: 24px; text-align: center; transition: opacity 1s ease-in-out; will-change: opacity; }
 #splash.done { opacity: 0; pointer-events: none; }
-#splash img { width: min(420px, 84vw); aspect-ratio: 480 / 300; }
-#splash p { margin: 20px 0 18px; font-size: 18px; font-weight: 700; }
+#splash { overflow: hidden; }
+#intro { margin-bottom: 68px; }
+#splash p { margin: 24px 0 0; color: #98a2a9; font-size: 14px; font-weight: 700; }
+/* 開場：bike 從右邊衝進來，輕撞燈箱，燈箱像舊燈管閃幾下才亮。只動 transform 和 opacity，載入地圖時才不會卡 */
+#intro { width: min(260px, 58vw); overflow: visible; }
+#intro .letters { fill: #fff; }
+#intro .wind { stroke: #8b959c; stroke-width: 5; stroke-linecap: round; fill: none; opacity: 0; }
+#intro .word { opacity: 0; transform-origin: 0 100%; transform-box: fill-box; }
+#intro .lit { opacity: 0; }
+#intro .lamp { transform-origin: 60px 120px; }
+.go #intro .word { animation: rush .95s both; }
+.go #intro .wind { animation: wind .6s both; }
+.go #intro .lamp { animation: bump .5s .5s both; }
+.go #intro .lit { animation: ignite 1.15s .85s both; }
+@keyframes rush {
+  0% { opacity: 1; transform: translateX(110vw) skewX(-16deg); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  55% { opacity: 1; transform: translateX(-13px) skewX(-10deg); animation-timing-function: ease-out; }
+  72% { transform: translateX(3px) skewX(9deg); } 87% { transform: translateX(0) skewX(-3deg); } 100% { opacity: 1; transform: none; }
+}
+@keyframes wind { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bump { 0% { transform: none; } 25% { transform: translateX(-9px) rotate(-5deg); } 60% { transform: translateX(2px) rotate(2deg); } 100% { transform: none; } }
+/* 一秒內不閃超過三次，避免刺激光敏感的人 */
+@keyframes ignite {
+  0% { opacity: 0; } 4% { opacity: .75; } 9% { opacity: .1; } 36% { opacity: .08; } 40% { opacity: .9; } 47% { opacity: .3; }
+  53% { opacity: .15; } 74% { opacity: .12; } 79% { opacity: 1; } 86% { opacity: .75; } 92%, 100% { opacity: 1; }
+}
+/* 等比較久時的小效果：字母輪流跳、燈箱偶爾接觸不良 */
+.long #intro .lit { opacity: 1; animation: flicker 5s linear infinite; }
+.long #intro .letters path { animation: hop 5s ease-in-out infinite; }
+.long #intro .letters path:nth-child(2) { animation-delay: .12s; }
+.long #intro .letters path:nth-child(3) { animation-delay: .24s; }
+.long #intro .letters path:nth-child(4) { animation-delay: .36s; }
+@keyframes hop { 0%, 14%, 100% { transform: none; } 5% { transform: translateY(-20px); } 10% { transform: translateY(3px); } }
+@keyframes flicker { 0%, 58%, 63%, 100% { opacity: 1; } 60% { opacity: .35; } 65% { opacity: .55; } 67% { opacity: 1; } }
+/* 腳踏車從一開始就沿著進度條騎 */
+#rider { position: absolute; z-index: 2; left: 0; bottom: 11px; width: 48px; margin-left: -24px; overflow: visible; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+  transition: left .4s linear; }
+#rider .frame { stroke: var(--brand); stroke-width: 3; }
+#rider .wheel { transform-box: fill-box; transform-origin: center; }
+#rider .wheel path { stroke-width: 1.2; }
+#rider .wheel { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #splash #intro *, #splash #rider * { animation: none; }
+  #splash #intro .word, #splash #intro .lit { opacity: 1; }
+}
 /* 進度條：從起站開到終站 */
 .bar { position: relative; width: min(300px, 70vw); height: 8px; background: #3a444c; }
 .bar div { height: 100%; width: 0; background: var(--brand); transition: width .4s ease-out; }
@@ -232,9 +276,18 @@ tbody th { font-size: 15px; color: var(--text); }
 </head>
 <body>
 <div id="splash">
-  <img src="loading.svg" alt="">
+  <!-- 字已經轉成圖形，不用等字型下載 -->
+  <svg id="intro" viewBox="0 0 291 120" role="img" aria-label="有 bike">
+    <defs><radialGradient id="glow"><stop offset=".68" stop-color="#ff9e15" stop-opacity=".5"/><stop offset=".82" stop-color="#ff9e15" stop-opacity=".16"/><stop offset="1" stop-color="#ff9e15" stop-opacity="0"/></radialGradient></defs>
+    <g class="lamp">
+      <circle cx="60" cy="60" r="60" fill="#33291b"/><path transform="translate(1.2 1.2) scale(.98)" fill="#1c1812" d="M27.1 32.8H94.7V43H27.1ZM46.9 59.9H79.3V68.9H46.9ZM75.9 47.3H86.5V84.1Q86.5 87.8 85.7 90.1Q84.8 92.4 82.3 93.7Q79.8 94.9 76.5 95.2Q73.1 95.5 68.7 95.5Q68.4 93.2 67.5 90.2Q66.5 87.1 65.5 85Q67.1 85 68.9 85.1Q70.7 85.2 72.2 85.2Q73.7 85.2 74.2 85.2Q75.2 85.2 75.5 84.9Q75.9 84.6 75.9 83.9ZM49.6 24 61 26.6Q58.3 34.9 54.4 43.1Q50.5 51.2 45.1 58.3Q39.8 65.3 32.5 70.4Q31.7 69.1 30.4 67.5Q29.1 65.9 27.8 64.4Q26.4 62.9 25.3 61.9Q30.1 58.8 34 54.5Q37.9 50.1 41 45Q44 39.9 46.1 34.5Q48.3 29.2 49.6 24ZM46.9 72.2H79.3V81.2H46.9ZM46.3 47.3H78.2V56.9H46.3ZM40.3 47.3H51.3V67.5Q51.3 71 50.9 75Q50.5 78.9 49.4 82.8Q48.3 86.6 46.3 90Q44.3 93.5 41.1 96Q40.4 94.9 39 93.2Q37.5 91.5 35.9 89.9Q34.3 88.4 33.2 87.6Q36.5 84.9 38 81.5Q39.5 78.2 39.9 74.5Q40.3 70.8 40.3 67.3Z"/>
+      <g class="lit"><circle cx="60" cy="60" r="84" fill="url(#glow)"/><circle cx="60" cy="60" r="60" fill="#ff9e15"/><path transform="translate(1.2 1.2) scale(.98)" fill="#15181b" d="M27.1 32.8H94.7V43H27.1ZM46.9 59.9H79.3V68.9H46.9ZM75.9 47.3H86.5V84.1Q86.5 87.8 85.7 90.1Q84.8 92.4 82.3 93.7Q79.8 94.9 76.5 95.2Q73.1 95.5 68.7 95.5Q68.4 93.2 67.5 90.2Q66.5 87.1 65.5 85Q67.1 85 68.9 85.1Q70.7 85.2 72.2 85.2Q73.7 85.2 74.2 85.2Q75.2 85.2 75.5 84.9Q75.9 84.6 75.9 83.9ZM49.6 24 61 26.6Q58.3 34.9 54.4 43.1Q50.5 51.2 45.1 58.3Q39.8 65.3 32.5 70.4Q31.7 69.1 30.4 67.5Q29.1 65.9 27.8 64.4Q26.4 62.9 25.3 61.9Q30.1 58.8 34 54.5Q37.9 50.1 41 45Q44 39.9 46.1 34.5Q48.3 29.2 49.6 24ZM46.9 72.2H79.3V81.2H46.9ZM46.3 47.3H78.2V56.9H46.3ZM40.3 47.3H51.3V67.5Q51.3 71 50.9 75Q50.5 78.9 49.4 82.8Q48.3 86.6 46.3 90Q44.3 93.5 41.1 96Q40.4 94.9 39 93.2Q37.5 91.5 35.9 89.9Q34.3 88.4 33.2 87.6Q36.5 84.9 38 81.5Q39.5 78.2 39.9 74.5Q40.3 70.8 40.3 67.3Z"/></g>
+    </g>
+    <g class="word"><path class="wind" d="M305 38h120M321 62h170M299 86h90"/><g class="letters"><path d="M183.4 66.6Q183.4 71.5 182.1 75.7Q180.4 81.2 176.3 84.4Q172.2 87.6 166.9 87.6Q161 87.6 157.8 83.2Q157.7 83 157.5 83.1Q157.4 83.2 157.4 83.4V86.1Q157.4 86.4 157.1 86.7Q156.8 87 156.4 87H145.4Q145 87 144.7 86.7Q144.4 86.4 144.4 86.1V33.3Q144.4 32.9 144.7 32.7Q145 32.4 145.4 32.4H156.4Q156.8 32.4 157.1 32.7Q157.4 32.9 157.4 33.3V49.6Q157.4 49.9 157.5 49.9Q157.7 49.9 157.8 49.8Q160.7 46 166.4 46Q172 46 176 49Q179.9 52 181.7 56.8Q183.4 61.2 183.4 66.6ZM169.9 66.9Q169.9 62.6 168.3 59.9Q166.7 57.1 163.5 57.1Q160.6 57.1 158.9 59.8Q157.5 62.3 157.5 66.9Q157.5 71 158.8 73.5Q160.4 76.5 163.5 76.5Q166.8 76.5 168.5 73.6Q169.9 71 169.9 66.9Z"/><path d="M188.9 36.3Q188.9 33.2 190.8 31.4Q192.7 29.5 195.7 29.5Q198.6 29.5 200.6 31.4Q202.5 33.2 202.5 36.3Q202.5 39.2 200.6 41.1Q198.6 43.1 195.7 43.1Q192.7 43.1 190.8 41.2Q188.9 39.3 188.9 36.3ZM189.1 86.1V47.6Q189.1 47.2 189.4 46.9Q189.7 46.7 190.1 46.7H201.1Q201.5 46.7 201.8 46.9Q202.1 47.2 202.1 47.6V86.1Q202.1 86.4 201.8 86.7Q201.5 87 201.1 87H190.1Q189.7 87 189.4 86.7Q189.1 86.4 189.1 86.1Z"/><path d="M208.8 86.1V33.3Q208.8 32.9 209.1 32.7Q209.3 32.4 209.7 32.4H220.8Q221.2 32.4 221.5 32.7Q221.7 32.9 221.7 33.3V57.6Q221.7 57.8 221.9 57.9Q222 57.9 222.2 57.7L230.7 47.2Q231.2 46.7 231.9 46.7H244.6Q245.4 46.7 245.4 47.2Q245.4 47.4 245.1 47.8L234.9 61Q234.8 61.2 234.9 61.6L246.5 85.9Q246.7 86.2 246.7 86.4Q246.7 87 245.8 87H234.3Q233.5 87 233.2 86.3L226.1 69.7Q226 69.5 225.8 69.5Q225.6 69.4 225.6 69.6L221.9 74.8Q221.7 75.1 221.7 75.3V86.1Q221.7 86.4 221.5 86.7Q221.2 87 220.8 87H209.7Q209.3 87 209.1 86.7Q208.8 86.4 208.8 86.1Z"/><path d="M288.9 69.4Q288.8 70.4 287.9 70.4H264.1Q263.9 70.4 263.8 70.5Q263.6 70.6 263.7 70.8Q263.9 71.6 264.5 73Q265.4 74.7 267.3 75.7Q269.2 76.7 271.9 76.7Q276.8 76.7 279.6 73.5Q279.9 73.1 280.3 73.1Q280.7 73.1 280.9 73.4L286.9 80.3Q287.2 80.5 287.2 80.9Q287.2 81.2 286.9 81.5Q284.2 84.5 280.2 86.1Q276.2 87.6 271.4 87.6Q264.3 87.6 259.4 84.5Q254.4 81.5 252.2 75.9Q250.6 72 250.6 66.2Q250.6 62.1 251.8 58.4Q253.9 52.6 258.5 49.3Q263.1 46 269.5 46Q274.7 46 278.7 48.2Q282.8 50.4 285.3 54.3Q287.9 58.3 288.7 63.3Q289 65.6 288.9 69.4ZM264.2 60.9Q263.9 61.8 263.8 62.6Q263.6 63 264.1 63H275.2Q275.5 63 275.5 62.7Q275.5 62 275.2 61.1Q274.6 59.1 273.2 58.1Q271.7 57.1 269.5 57.1Q265.5 57.1 264.2 60.9Z"/></g></g>
+  </svg>
+  <div class="bar" id="bar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><div></div>
+    <svg id="rider" viewBox="0 0 48 32" aria-hidden="true"><g class="wheel"><circle cx="10" cy="22" r="8"/><path d="M10 14v16M2 22h16"/></g><g class="wheel"><circle cx="38" cy="22" r="8"/><path d="M38 14v16M30 22h16"/></g><path class="frame" d="M10 22l8-13h14L22 22zM16 5.5l6 16.5M38 22L31 4h6M12.5 5h7"/></svg></div>
   <p id="splash-text" role="status">正在載入必要資料</p>
-  <div class="bar" id="bar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><div></div></div>
 </div>
 <div id="map"></div>
 
@@ -338,8 +391,20 @@ let places = [], map = null, mapReady = false;
 // ---------- 載入畫面 ----------
 /** 進度依實際完成的步驟前進：底圖樣式、底圖畫好、車數資料；步驟之間慢慢往前補，但不會超過下一步 */
 const splash = {
-  done: new Set(), shown: 5, over: false,
+  done: new Set(), shown: 5, over: false, began: 0,
+  INTRO: 2150,  // 開場動畫的長度（毫秒），播完才會淡出
   weight: { style: 20, map: 35, data: 40 },
+  /** 頁面真的顯示出來才開始播（Streamlit 一開始會先把頁面藏起來） */
+  begin() {
+    const box = $("splash"), watch = new ResizeObserver(() => {
+      if (!box.clientWidth || this.began) return;
+      watch.disconnect();
+      this.began = performance.now();
+      box.classList.add("go");
+      setTimeout(() => { if (!this.over) box.classList.add("long"); }, this.INTRO);  // 燈一亮就接著播等待的小效果
+    });
+    watch.observe(box);
+  },
   finish(step) {
     this.done.add(step);
     if (this.done.has("map") && this.done.has("data")) this.close();
@@ -351,6 +416,7 @@ const splash = {
   },
   draw() {
     $("bar").firstElementChild.style.width = `${this.shown}%`;
+    $("rider").style.left = `${this.shown}%`;
     $("bar").setAttribute("aria-valuenow", Math.round(this.shown));
   },
   close() {
@@ -365,14 +431,16 @@ const splash = {
       started = true;
       const box = $("splash");
       box.addEventListener("transitionend", e => { if (e.target === box) box.remove(); });
-      setTimeout(() => box.classList.add("done"), 350);  // 讓進度條先跑滿
-      setTimeout(() => box.remove(), 4000);              // 保險：動畫沒觸發時也要移除
+      const wait = Math.max(350, this.began ? this.began + this.INTRO - performance.now() : 0);  // 讓進度條跑滿、開場播完
+      setTimeout(() => box.classList.add("done"), wait);
+      setTimeout(() => box.remove(), wait + 2500);  // 保險：動畫沒觸發時也要移除
     };
     if (map) map.once("idle", fade);
     setTimeout(fade, 3000);
   },
   fail(text) { this.over = true; clearInterval(this.timer); $("splash-text").textContent = text; $("bar").hidden = true; },
 };
+splash.begin();
 splash.timer = setInterval(() => splash.tick(), 100);
 setTimeout(() => {  // 太久沒好：有資料就先進去，沒資料就說明一下
   if (splash.over) return;

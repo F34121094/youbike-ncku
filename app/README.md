@@ -17,7 +17,6 @@
 | `live.py` | YouBike 官方即時車數、Open-Meteo 天氣、模型預測 |
 | `routing.py` | 路線規劃（OpenStreetMap 道路 + Dijkstra） |
 | `map_component/index.html` | 整個畫面（MapLibre 地圖） |
-| `map_component/loading.svg` | 載入畫面的圖片，想換圖直接換掉這個檔案 |
 | `map_component/places.json` | 可以搜尋的地點（`collect/fetch_map_data.py` 產生） |
 
 輸入檔：`data/stations.csv`、`data/roads.json`、`models/model.joblib`、`results/metrics.csv`。

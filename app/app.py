@@ -44,7 +44,9 @@ bike_map = components.declare_component("bike_map", path=str(Path(__file__).pare
 @st.cache_resource(show_spinner=False)
 def load():
     # 這些套件載入要好幾秒，等載入畫面出現後才 import
+    import importlib
     import live
+    importlib.reload(live)  # 雲端更新程式後不會重開，不重新載入的話會一直用舊的 live.py
     from routing import Router
     stations = live.load_stations()
     return stations, live.load_model(), Router(stations)
@@ -86,6 +88,6 @@ if request.get("from") and request.get("to"):
 bike_map(
     stations=table.rename(columns={"station_id": "id", "station_name": "name"}).round(
         {"bikes_30": 1, "spaces_30": 1}).to_dict("records"),
-    time=snap["time"], is_live=snap["is_live"], weather=snap["weather"], route=route,
+    time=snap["time"], is_live=snap["is_live"], weather=snap.get("weather"), route=route,
     mae=load_mae(), key="map",
 )

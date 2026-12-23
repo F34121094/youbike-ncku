@@ -1,5 +1,5 @@
 """
-app.py — 成大周圍 YouBike 地圖：即時車數、30 分鐘後預測、路線規劃
+app.py — 「有 bike」成大周圍 YouBike 地圖：即時車數、30 分鐘後預測、路線規劃
 
 輸入：
     data/stations.csv                    站點
@@ -22,7 +22,7 @@ import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parents[1]
 
-st.set_page_config(page_title="成大 YouBike 預報", page_icon="🚲", layout="wide")
+st.set_page_config(page_title="有 bike", page_icon=str(Path(__file__).parent / "icon.png"), layout="wide")
 # 讓地圖元件佔滿整個畫面
 st.markdown("""<style>
   header, footer, [data-testid="stToolbar"], [data-testid="stStatusWidget"] {display: none !important}

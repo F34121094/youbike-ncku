@@ -98,9 +98,11 @@ Mac / Linux：
 - 電腦：在畫面最右上角。
 - 手機：在最上面一排的右邊，和「有 bike」同一排。
 
-| 電腦 | 手機 |
-|---|---|
-| <img src="images/v3/09-guide.png" width="560" alt="電腦上的使用說明視窗"> | <img src="images/v3/phone_book.PNG" width="200" alt="手機上的使用說明視窗"> |
+![電腦上的使用說明視窗](images/v3/09-guide.png)
+
+手機上的樣子：
+
+<img src="images/v3/phone_book.PNG" width="280" alt="手機上的使用說明視窗">
 
 按右上角的叉叉、點視窗外的空白處，或按 `Esc` 就能關閉。
 
@@ -143,7 +145,7 @@ Mac / Linux：
 
 ![臺南一中的走勢圖](images/v3/station_red.png)
 
-<img src="images/v3/phone_trend.PNG" width="240" alt="手機上的走勢圖，手指按著 18:00 的位置">
+<img src="images/v3/phone_trend.PNG" width="280" alt="手機上的走勢圖，手指按著 18:00 的位置">
 
 ## 規劃路線
 
@@ -190,7 +192,7 @@ Mac / Linux：
 2. **騎去還車**：騎到還車的站。
 3. **走到終點**：還車後走到目的地。
 
-<img src="images/v3/phone_fast_road.PNG" width="240" alt="手機上的三個導航按鈕">
+<img src="images/v3/phone_fast_road.PNG" width="280" alt="手機上的三個導航按鈕">
 
 到了再回到網站按下一段。分成三段，是因為 Google 地圖不能在同一趟導航裡混合走路和騎車。
 
@@ -225,9 +227,13 @@ Mac / Linux：
 - 點資訊卡上方的橫條（或往下滑）可以收合，讓地圖變大。
 - 路線一開始只列摘要，按「看步驟」才會展開。
 
-| 首頁 | 站點 | 最快 | 騎小路 |
-|---|---|---|---|
-| <img src="images/v3/phone_lobby.PNG" width="240" alt="手機首頁"> | <img src="images/v3/phone_station.PNG" width="240" alt="手機上的站點資訊"> | <img src="images/v3/phone_fast_road.PNG" width="240" alt="手機上的最快路線"> | <img src="images/v3/phone_little_road.PNG" width="240" alt="手機上的騎小路路線"> |
+| 首頁 | 站點 |
+|---|---|
+| <img src="images/v3/phone_lobby.PNG" width="280" alt="手機首頁"> | <img src="images/v3/phone_station.PNG" width="280" alt="手機上的站點資訊"> |
+
+| 最快 | 騎小路 |
+|---|---|
+| <img src="images/v3/phone_fast_road.PNG" width="280" alt="手機上的最快路線"> | <img src="images/v3/phone_little_road.PNG" width="280" alt="手機上的騎小路路線"> |
 
 路線的例子是從知事官邸生活館到勝利大學路口：最快 7 分鐘、大路 288 公尺；騎小路 8 分鐘、大路只有 76 公尺。
 

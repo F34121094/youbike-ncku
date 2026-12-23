@@ -20,9 +20,11 @@
 - 站名底色和地圖上的圓點同色，一眼看出多寡。
 - 加上載入畫面和進度條。
 
-| 站點資訊 | 手機首頁 | 手機路線 |
-|---|---|---|
-| ![1.1 站點資訊](images/v1/station_red.png) | <img src="images/v1/phone_lobby.PNG" width="220" alt="1.1 手機首頁"> | <img src="images/v1/phone_little_road.PNG" width="220" alt="1.1 手機路線"> |
+![1.1 站點資訊](images/v1/station_red.png)
+
+| 手機首頁 | 手機路線 |
+|---|---|
+| <img src="images/v1/phone_lobby.PNG" width="280" alt="1.1 手機首頁"> | <img src="images/v1/phone_little_road.PNG" width="280" alt="1.1 手機路線"> |
 
 ## 1.2 到 2.0：有自己的名字，還能導航
 
@@ -37,7 +39,7 @@
 
 | 手機首頁 | 手機導航 |
 |---|---|
-| <img src="images/v2/phone_lobby.PNG" width="220" alt="2.0 手機首頁"> | <img src="images/v2/phone_navigation.PNG" width="220" alt="2.0 手機導航"> |
+| <img src="images/v2/phone_lobby.PNG" width="280" alt="2.0 手機首頁"> | <img src="images/v2/phone_navigation.PNG" width="280" alt="2.0 手機導航"> |
 
 ## 3.0：捷運路線圖的風格
 
@@ -73,6 +75,10 @@
 
 ![3.2 站點與走勢圖](images/v3/station_green.png)
 
-| 下雨 | 手機走勢圖 |
-|---|---|
-| ![3.2 下雨效果](images/v3/rain.png) | <img src="images/v3/phone_trend.PNG" width="220" alt="3.2 手機走勢圖"> |
+下雨效果：
+
+![3.2 下雨效果](images/v3/rain.png)
+
+手機上的走勢圖：
+
+<img src="images/v3/phone_trend.PNG" width="280" alt="3.2 手機走勢圖">

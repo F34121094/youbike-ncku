@@ -35,7 +35,7 @@
 
 ![騎小路路線](docs/images/v3/06-route-quiet.png)
 
-<img src="docs/images/v3/phone_lobby.PNG" width="240" alt="手機首頁"> <img src="docs/images/v3/phone_little_road.PNG" width="240" alt="手機上的騎小路路線">
+<img src="docs/images/v3/phone_lobby.PNG" width="280" alt="手機首頁"> <img src="docs/images/v3/phone_little_road.PNG" width="280" alt="手機上的騎小路路線">
 
 👉 操作方式見 **[使用說明書](docs/user-guide.md)**，外觀怎麼一路改過來見 **[改版歷程](docs/design-history.md)**
 

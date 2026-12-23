@@ -22,20 +22,20 @@
 
 **直接使用：https://1151-ncku-yo-bike.streamlit.app/**（電腦、手機都可以）
 
-![網站首頁：立體地圖與所有站點](docs/images/v2/01-overview.png)
+![網站首頁：立體地圖與所有站點](docs/images/v3/01-overview.png)
 
 - **立體地圖**：成大周圍 61 站現在與 30 分鐘後的可借車數、可還空位。
+- **平常一天的走勢**：看這一站平常幾點車多、幾點沒車。
+- **天氣**：顯示氣溫和有沒有下雨。
 - **路線規劃**：走到哪站借車、騎多久、停在哪站、離目的地多遠。
 - **騎小路**：盡量避開大路的騎車路線。
 - **深淺色**：可以切換淺色和深色。
 - **導航**：選好路線後，可以跳到 Google 地圖一段一段導航。
 - **手機也能用**：版面會自動換成適合手機的樣子。
 
-![騎小路路線](docs/images/v2/06-route-quiet.png)
+![騎小路路線](docs/images/v3/06-route-quiet.png)
 
-<img src="docs/images/v2/phone_lobby.PNG" width="240" alt="手機首頁"> <img src="docs/images/v2/phone_little_road.PNG" width="240" alt="手機上的騎小路路線">
-
-（截圖是 2.0 版的外觀，3.1 的新截圖會再補上）
+<img src="docs/images/v3/phone_lobby.PNG" width="240" alt="手機首頁"> <img src="docs/images/v3/phone_little_road.PNG" width="240" alt="手機上的騎小路路線">
 
 👉 操作方式見 **[使用說明書](docs/user-guide.md)**，外觀怎麼一路改過來見 **[改版歷程](docs/design-history.md)**
 
@@ -64,7 +64,7 @@ youbike-ncku/
 ├── model/bike_model.py        ← 最終模型的程式（train.py 和 app 共用）
 ├── model/train.py             ← 步驟 3：訓練模型
 ├── app/app.py                 ← 步驟 4：網站（routing.py 路線規劃、live.py 即時資料與預測、map_component/ 地圖畫面）
-├── docs/user-guide.md         ← 網站使用說明書（圖片在 docs/images/，舊版的在 v1/、v2/）
+├── docs/user-guide.md         ← 網站使用說明書（圖片在 docs/images/，最新的在 v3/，舊版在 v1/、v2/）
 ├── docs/design-history.md     ← 網站的改版歷程（每一版的畫面）
 ├── report/make_charts.py      ← 產生報告用的圖表（存在 report/charts/）
 ├── tools/check_data.py        ← 檢查收集到的資料、估算 TDX 點數

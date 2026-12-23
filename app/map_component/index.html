@@ -4,168 +4,228 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>有 bike</title>
+<script>
+/* 深淺色：使用者選過就照選的，沒選過就跟著手機或電腦的設定。放在最前面，畫面才不會先閃一下 */
+const theme = {
+  system: matchMedia("(prefers-color-scheme: dark)"),
+  saved() { try { return localStorage.getItem("theme"); } catch { return null; } },
+  save(name) { try { localStorage.setItem("theme", name); } catch { /* 瀏覽器不讓存就算了 */ } },
+  get name() { return document.documentElement.dataset.theme; },
+  set name(v) { document.documentElement.dataset.theme = v; },
+};
+theme.name = theme.saved() || (theme.system.matches ? "dark" : "light");
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700;800&family=Noto+Sans+TC:wght@400;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <style>
+/* 捷運指標風格：直角、深色指示牌、路線色帶與站點圓圈。深淺兩種顏色都寫在這裡 */
 :root {
-  --ground: #15181b; --panel: #1e2226; --raised: #2a2f34; --line: #3a4046;
-  --text: #f3f1ea; --muted: #a9aeb1;
-  --low: #ff6b5e; --mid: #f5b83d; --good: #4fc487; --off: #747b80;
-  --brand: #ff9e15; --fast: #5aa9ff; --quiet: #35d6c3; --lesswalk: #c39bff;
+  color-scheme: light;
+  --ground: #eef0f1; --panel: #ffffff; --raised: #e9edef; --line: #d3d8dc; --tray: #dfe3e6;
+  --text: #14191d; --muted: #59636b; --warn: #a8330f;
+  --sign: #1d2328; --sign-text: #ffffff; --sign-muted: #b9c0c6;           /* 指示牌（標題列、切換鈕） */
+  --low: #ff6b5e; --mid: #f5b83d; --good: #4fc487; --off: #747b80; --ink: #15181b;  /* 站點顏色，深淺共用 */
+  --brand: #ff9e15;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --ground: #0c0f11; --panel: #1b2126; --raised: #2a3238; --line: #3a444c; --tray: #0c0f11;
+  --text: #ffffff; --muted: #aab4bb; --warn: #ffb25e;
+  --sign: #000000; --off: #868e94;
+}
+*, ::before, ::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--ground); color: var(--text); overflow: hidden;
-  font: 15px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  font: 15px/1.5 "Barlow", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
-:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 [hidden] { display: none !important; }
 #map { position: absolute; inset: 0; }
 #map.picking canvas { cursor: crosshair; }
 
-#shade { position: absolute; inset: 0 auto 0 0; width: 520px; pointer-events: none; background: linear-gradient(90deg, rgba(21,24,27,.92), rgba(21,24,27,.6) 60%, transparent); }
 #panel { position: absolute; top: 16px; left: 16px; width: 372px; max-height: calc(100% - 32px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #panel > * { pointer-events: auto; flex: none; }
 #panel > .scroll { flex: 0 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
-  scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.brand { display: flex; align-items: center; gap: 12px; }
-/* 網站標誌：「有」放在橘色圓角方塊裡，尺寸都跟著 font-size 縮放 */
-.logo { margin: 0; flex: none; display: flex; align-items: center; gap: .28em; font-size: 32px; font-weight: 900; line-height: 1; text-shadow: 0 1px 8px var(--ground); }
-.logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: .4em; background: var(--brand); color: var(--ground); text-shadow: none; }
-.status { margin: 0; color: var(--muted); font-size: 13px; text-shadow: 0 1px 6px var(--ground); }
-.status.stale { color: var(--mid); }
-.card { background: var(--panel); border-radius: 18px; padding: 14px 16px; }
+  scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.brand { display: flex; align-items: center; gap: 14px; align-self: flex-start; --halo: 0 0 3px var(--ground), 0 0 6px var(--ground), 0 0 12px var(--ground); }
+/* 網站標誌：「有」放在橘色圓角方塊裡，尺寸都跟著 font-size 縮放。
+   標題沒有底色，字的顏色跟著深淺色換，外圍加一圈底色的光暈，疊在地圖上才看得清楚 */
+.logo { margin: 0; flex: none; display: flex; align-items: center; gap: .28em; font-size: 32px; font-weight: 900; line-height: 1; color: var(--text); text-shadow: var(--halo); }
+.logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: .4em; background: var(--brand); color: var(--ink); text-shadow: none; }
+.status { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.35; text-shadow: var(--halo); }
+.status.stale { color: var(--warn); }
+.card { background: var(--panel); padding: 14px 16px; }
 
+/* 起點與目的地：一條線連起來的兩個站 */
 .trip { padding: 6px 6px 6px 16px; position: relative; }
-.field { display: flex; align-items: center; gap: 10px; }
-.field + .field { border-top: 1px solid var(--line); }
-.stop { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--text); flex: none; }
-.stop.to { background: var(--text); border-radius: 4px; }
+.field { position: relative; display: flex; align-items: center; gap: 12px; }
+.field:first-child::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 100%; background: var(--text); }
+.stop { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 5px solid var(--text); background: var(--panel); flex: none; }
 .field input { flex: 1; min-width: 0; height: 46px; background: none; border: 0; font-weight: 700; outline: none; }
-.field input::placeholder { color: var(--muted); font-weight: 400; }
-.field:focus-within .stop { border-color: var(--mid); }
-.field:focus-within .stop.to { background: var(--mid); }
-.icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); flex: none; }
-.icon:hover { background: var(--raised); color: var(--text); }
-.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.results { list-style: none; margin: 0 0 4px -10px; padding: 4px 0 0; border-top: 1px solid var(--line); max-height: 260px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.results button { width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; }
-.results button:hover, .results button:focus-visible { background: var(--raised); }
+.field:first-child input { border-bottom: 1px solid var(--line); }
+.field input::placeholder { color: var(--muted); opacity: 1; font-weight: 400; }
+.field:focus-within .stop { border-color: var(--brand); }
+.icon { width: 38px; height: 38px; display: grid; place-items: center; color: var(--muted); flex: none; }
+.icon svg, .tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.results { list-style: none; margin: 6px 0 4px -10px; padding: 4px 0 0; border-top: 1px solid var(--line); max-height: 260px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.results button { width: 100%; text-align: left; padding: 9px 12px; border-left: 5px solid transparent; }
 .hint { color: var(--muted); font-size: 13px; margin: 0; padding: 8px 0; white-space: pre-line; }
 
-.option { width: 100%; text-align: left; background: var(--panel); border-radius: 18px; padding: 12px 16px; border: 2px solid transparent; flex: none; }
-.option:hover { background: var(--raised); }
-.option .more { color: var(--c); font-size: 14px; font-weight: 700; margin-top: 4px; }
-.option.on { border-color: var(--c); background: var(--panel); }
+/* 路線卡片：左邊是路線色帶與編號。--c 是路線顏色，--on 是選中時的底色 */
+#routes { counter-reset: route; }
+.option { counter-increment: route; position: relative; flex: none; width: 100%; min-height: 80px; padding: 13px 16px 14px 74px; text-align: left; background: var(--panel); }
+.option::before { content: ""; position: absolute; left: 28px; top: 0; bottom: 0; width: 10px; background: var(--c); }
+.option::after { content: counter(route); position: absolute; left: 14px; top: 14px; width: 38px; height: 38px; border-radius: 50%;
+  border: 6px solid var(--c); background: var(--panel); display: grid; place-items: center; font-size: 18px; font-weight: 800; line-height: 1; }
 .option .top { display: flex; align-items: baseline; gap: 10px; }
-.option .label { font-size: 18px; font-weight: 900; color: var(--c); }
-.option .total { margin-left: auto; font-size: 22px; font-weight: 900; white-space: nowrap; }
-.option small { font-size: 14px; font-weight: 700; }
+.option .label { font-size: 20px; font-weight: 900; line-height: 1.3; }
+.option .total { margin-left: auto; font-size: 38px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.option small { font-size: 14px; }
+.option .more { margin-top: 4px; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .sub { color: var(--muted); font-size: 13px; }
-.nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px 12px; flex: none; }
-.nav p { grid-column: 1 / -1; margin: 0; }
-.nav a { display: grid; place-items: center; min-height: 44px; padding: 4px 2px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; }
-.nav a:hover { background: #fff; }
-.legs { list-style: none; margin: 12px 0 2px; padding: 0; }
-.legs li { position: relative; padding: 0 0 12px 26px; }
+.warn { color: var(--warn); font-weight: 700; }
+.option.on { background: var(--on); color: #fff; }
+.option.on::before { background: #fff; }
+.option.on::after { border-color: #fff; background: var(--on); }
+.option.on .sub { color: #fff; }
+.option.on .warn { color: #ffd894; }
+
+/* 步驟：接在色帶下面，騎車是實線、走路是點線 */
+.option.on[aria-expanded=true] { padding-bottom: 0; }
+.legs { list-style: none; margin: 10px -16px 0 -74px; padding: 6px 0 14px; background: var(--on); position: relative; }
+.legs li { position: relative; padding: 0 16px 12px 74px; }
 .legs li:last-child { padding-bottom: 0; }
-.legs li::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: -8px; border-left: 4px dotted var(--muted); }
-.legs li.ride::before { border-left: 4px solid var(--c); }
+.legs li::before { content: ""; position: absolute; left: 30px; top: 12px; bottom: -12px; border-left: 6px dotted #fff; }
+.legs li.ride::before { left: 28px; border-left: 10px solid #fff; }
 .legs li:last-child::before { display: none; }
-.legs li.at::after { content: ""; position: absolute; left: 0; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); border: 4px solid var(--text); }
-.legs b { font-weight: 700; }
-.warn { color: var(--mid); }
+.legs li.at::after, .legs li:last-child::after { content: ""; position: absolute; left: 23px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--on); border: 5px solid #fff; }
+.legs li:last-child::after { background: #fff; }
+
+/* Google 地圖導航：路線圖上的三個站，下面是按鈕 */
+.nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 6px 12px; flex: none; }
+.nav p { grid-column: 1 / -1; margin: 0; padding: 0 10px 8px; }
+.nav a { position: relative; padding: 33px 4px 0; color: var(--panel); font-weight: 700; text-align: center; text-decoration: none; }
+.nav a::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; height: 8px; background: var(--c); }
+.nav a:first-of-type::before { left: 50%; }
+.nav a:last-of-type::before { right: 50%; }
+.nav a::after { content: ""; position: absolute; top: 0; left: calc(50% - 12px); width: 24px; height: 24px; border-radius: 50%; background: var(--panel); border: 6px solid var(--c); }
+.nav b { display: grid; place-items: center; min-height: 44px; background: var(--text); }
 
 .station { position: relative; padding: 0; overflow: hidden; }
 /* 站名底色和地圖上的圓點同色 */
-.station .name { font-size: 20px; font-weight: 900; margin: 0; padding: 12px 56px 12px 16px; line-height: 1.3; background: var(--c); color: var(--ground); }
+.station .name { font-size: 21px; font-weight: 900; margin: 0; padding: 12px 56px 12px 16px; line-height: 1.3; background: var(--c); color: var(--ink); }
 .station .body { padding: 6px 16px 14px; }
-.station .close { position: absolute; top: 6px; right: 8px; color: var(--ground); }
-.station .close:hover { background: rgba(21,24,27,.15); color: var(--ground); }
+.station .close { position: absolute; top: 6px; right: 8px; color: var(--ink); }
 table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
 th { font-weight: 400; color: var(--muted); font-size: 13px; text-align: left; padding: 2px 0; }
-td { font-size: 28px; font-weight: 900; line-height: 1.3; }
+td { font-size: 32px; font-weight: 700; line-height: 1.25; }
 tr + tr > * { border-top: 1px solid var(--line); }
 tbody th { font-size: 15px; color: var(--text); }
-.alert { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--raised); color: var(--mid); font-weight: 700; }
-#tip { position: absolute; left: 0; top: 0; width: 250px; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.alert { margin: 8px 0 0; padding: 8px 12px; border-left: 5px solid var(--warn); background: var(--raised); color: var(--warn); font-weight: 700; }
+#tip { position: absolute; left: 0; top: 0; width: 250px; pointer-events: none; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
 #tip .name { font-size: 17px; padding: 9px 14px; }
 #tip .body { padding: 2px 14px 12px; }
-#tip td { font-size: 22px; }
+#tip td { font-size: 24px; }
 .actions { display: flex; gap: 8px; margin-top: 12px; }
-.actions button { flex: 1; height: 42px; border-radius: 21px; background: var(--text); color: var(--ground); font-weight: 700; }
-.actions button:hover { background: #fff; }
+.actions button { flex: 1; height: 44px; background: var(--text); color: var(--panel); font-weight: 700; }
 
 #view { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.seg { display: flex; background: var(--panel); border-radius: 22px; padding: 4px; }
-.seg button { height: 36px; padding: 0 14px; border-radius: 18px; color: var(--muted); font-weight: 700; white-space: nowrap; }
-.seg button[aria-pressed=true] { background: var(--text); color: var(--ground); }
-#legend { position: absolute; right: 16px; bottom: 36px; background: var(--panel); border-radius: 14px; padding: 8px 14px; font-size: 13px; display: flex; gap: 14px; }
+.seg, .tools { display: flex; background: var(--sign); color: var(--sign-text); }
+.seg button { height: 44px; padding: 5px 14px 0; border-bottom: 5px solid transparent; color: var(--sign-muted); font-weight: 700; white-space: nowrap; }
+.seg button[aria-pressed=true] { color: var(--sign-text); border-bottom-color: var(--brand); }
+.tools button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+:root[data-theme=dark] .sun, :root:not([data-theme=dark]) .moon { display: none; }  /* 圖示顯示目前是淺色或深色 */
+#legend { position: absolute; right: 16px; bottom: 36px; background: var(--panel); padding: 8px 14px; font-size: 13px; display: flex; gap: 14px; }
 #legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c); }
-#splash { position: absolute; inset: 0; z-index: 20; background: var(--ground); display: flex; flex-direction: column;
+/* 載入畫面固定深色，和 Streamlit 的底色一樣，才不會閃一下 */
+#splash { position: absolute; inset: 0; z-index: 20; background: var(--ink); color: #fff; display: flex; flex-direction: column;
   align-items: center; justify-content: center; padding: 24px; text-align: center; transition: opacity 1s ease-in-out; will-change: opacity; }
 #splash.done { opacity: 0; pointer-events: none; }
 #splash img { width: min(420px, 84vw); aspect-ratio: 480 / 300; }
-#splash p { margin: 20px 0 14px; font-size: 18px; font-weight: 700; }
-.bar { width: min(300px, 70vw); height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
-.bar div { height: 100%; width: 0; border-radius: 4px; background: var(--mid); transition: width .4s ease-out; }
-.maplibregl-ctrl-attrib { background: rgba(21,24,27,.75) !important; color: var(--muted); }
-.maplibregl-ctrl-attrib-inner { color: var(--muted); }
-.maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+#splash p { margin: 20px 0 18px; font-size: 18px; font-weight: 700; }
+/* 進度條：從起站開到終站 */
+.bar { position: relative; width: min(300px, 70vw); height: 8px; background: #3a444c; }
+.bar div { height: 100%; width: 0; background: var(--brand); transition: width .4s ease-out; }
+.bar::before, .bar::after { content: ""; position: absolute; z-index: 1; top: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 6px solid var(--brand); }
+.bar::before { left: -12px; }
+.bar::after { right: -12px; border-color: #3a444c; }
+#splash.done .bar::after { border-color: var(--brand); }
+.maplibregl-ctrl-attrib { background: var(--panel) !important; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+:root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
-#help { width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--text); display: grid; place-items: center; flex: none; }
-#help:hover { background: var(--raised); }
-#help svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#guide { width: min(560px, calc(100vw - 24px)); max-height: 86dvh; padding: 0; border: 0; border-radius: 20px; background: var(--panel); color: var(--text);
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; box-shadow: 0 12px 48px rgba(0,0,0,.6); }
-#guide::backdrop { background: rgba(10,12,14,.7); }
+/* 使用說明：每一節是路線上的一站 */
+#guide { width: min(560px, calc(100vw - 24px)); max-height: 86dvh; padding: 0; border: 0; background: var(--panel); color: var(--text);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; box-shadow: 0 8px 40px rgba(0,0,0,.4); }
+#guide::backdrop { background: rgba(10,12,14,.6); }
 #guide[open], #guide[open]::backdrop { animation: appear .25s ease-out; }
 @keyframes appear { from { opacity: 0; } }
-#guide header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 10px 22px; background: var(--panel); }
+#guide header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 20px; background: var(--sign); color: var(--sign-text); border-bottom: 5px solid var(--brand); }
+#guide header .icon { width: 44px; height: 44px; color: var(--sign-text); }
 #guide h2 { outline: none; margin: 0; font-size: 22px; font-weight: 900; }
-#guide .content { padding: 0 22px 22px; }
-#guide h3 { margin: 18px 0 4px; font-size: 16px; font-weight: 900; color: var(--brand); }
+#guide .content { padding: 16px 22px 22px; }
+#guide section { position: relative; padding: 0 0 18px 36px; }
+#guide section::before { content: ""; position: absolute; left: 7px; top: 12px; bottom: -12px; width: 6px; background: var(--brand); }
+#guide section:last-of-type::before { display: none; }
+#guide section::after { content: ""; position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; border: 5px solid var(--brand); background: var(--panel); }
+#guide h3 { margin: 0 0 4px; font-size: 17px; font-weight: 900; line-height: 24px; }
 #guide p, #guide ul { margin: 0; }
+#guide .content > p:first-child { margin-bottom: 16px; }
 #guide ul { padding-left: 1.2em; }
 #guide li { margin: 3px 0; }
 #guide .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin: 0 5px 0 0; }
 #guide .colors { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0; }
-#guide .note { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+#guide .note { padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 #guide a { color: var(--text); }
+
+/* 滑鼠移上去的效果；手機沒有滑鼠，點過才不會一直留著 */
+@media (hover: hover) {
+  .icon:hover { background: var(--raised); color: var(--text); }
+  .results button:hover, .results button:focus-visible { background: var(--raised); border-left-color: var(--brand); }
+  .option:not(.on):hover { background: var(--raised); }
+  .nav a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+  .station .close:hover { background: rgba(21,24,27,.15); color: var(--ink); }
+  .actions button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .seg button:hover { color: var(--sign-text); }
+  .tools button:hover { color: var(--brand); }
+  #guide header .icon:hover { background: none; color: var(--brand); }
+}
 
 #grab { display: none; }
 @media (max-height: 500px) { .logo { font-size: 20px; } }
 
 /* 手機：上方是起訖點與切換鈕，下方是可以收合的資訊卡，中間留給地圖 */
 @media (max-width: 760px) {
-  #legend, #shade { display: none; }
-  #panel { top: 0; left: 0; width: 100%; max-height: none; padding: 10px; gap: 8px; }
-  .trip { padding: 2px 4px 2px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+  #legend { display: none; }
+  #panel { top: 0; left: 0; width: 100%; max-height: none; padding: 8px 10px 0; gap: 8px; }
+  .brand { align-self: stretch; gap: 10px; }
+  #panel > .brand { pointer-events: none; }  /* 空白處仍然可以拖地圖 */
+  .logo { font-size: 23px; }
+  .status { flex-direction: column; flex-wrap: nowrap; font-size: 12px; }
+  .tools { margin-left: auto; pointer-events: auto; }
+  .trip { padding: 2px 4px 2px 14px; }
   .field input { font-size: 16px; }  /* 小於 16px 時 iPhone 點輸入框會自動放大整個畫面 */
   .icon { width: 44px; height: 44px; }
   .results { max-height: 38dvh; }
   .results button { min-height: 44px; }
   #view { position: static; justify-content: space-between; flex-wrap: nowrap; gap: 6px; }
-  .brand { gap: 8px; min-height: 44px; }
-  #panel > .brand { pointer-events: none; }  /* 空白處仍然可以拖地圖 */
-  #help { pointer-events: auto; margin-left: auto; box-shadow: 0 2px 12px rgba(0,0,0,.4); }
-  .logo { font-size: 21px; }
-  .status { padding: 2px 10px; border-radius: 12px; background: rgba(21,24,27,.8); }
-  .seg { padding: 3px; }
-  .seg button { height: 38px; padding: 0 11px; font-size: 14px; }
+  .seg button { padding: 5px 11px 0; font-size: 14px; }
   .has-route #view, .has-route .status:not(.stale) { display: none; }
 
   #panel > .scroll { position: fixed; left: 0; right: 0; bottom: 0; max-height: 48dvh; gap: 8px; padding: 0 10px 12px;
-    background: var(--ground); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.5); overscroll-behavior: contain; }
+    background: var(--tray); box-shadow: 0 -2px 12px rgba(0,0,0,.25); overscroll-behavior: contain; }
   #panel > .scroll.collapsed { max-height: 118px; overflow: hidden; }
   #panel > .scroll.empty { display: none; }
   #grab { display: block; position: sticky; top: 0; z-index: 2; flex: none; width: 100%; height: 28px;
-    background: var(--ground); touch-action: none; }
-  #grab::before { content: ""; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--muted); }
-  .actions button { height: 46px; border-radius: 23px; }
+    background: var(--tray); touch-action: none; }
+  #grab::before { content: ""; display: block; width: 44px; height: 5px; margin: 0 auto; background: var(--muted); }
+  .actions button { height: 46px; }
   .maplibregl-ctrl-bottom-right { bottom: var(--sheet, 0px); }
 }
+@media (max-width: 370px) { .seg button { padding: 5px 8px 0; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }
 </style>
 </head>
@@ -176,7 +236,6 @@ tbody th { font-size: 15px; color: var(--text); }
   <div class="bar" id="bar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><div></div></div>
 </div>
 <div id="map"></div>
-<div id="shade"></div>
 
 <div id="panel">
   <div class="brand">
@@ -205,13 +264,17 @@ tbody th { font-size: 15px; color: var(--text); }
   <div class="seg" data-set="what"><button data-v="bikes" aria-pressed="true">可借車</button><button data-v="spaces" aria-pressed="false">可還位</button></div>
   <div class="seg" data-set="when"><button data-v="now" aria-pressed="true">現在</button><button data-v="30" aria-pressed="false">30 分鐘後</button></div>
   <div class="seg"><button id="tilt" aria-pressed="true">立體</button></div>
-  <button id="help" title="使用說明" aria-label="使用說明" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></button>
+  <div class="tools" id="tools">
+    <button id="theme" title="切換深色或淺色" aria-label="切換深色或淺色"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+    <button id="help" title="使用說明" aria-label="使用說明" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></button>
+  </div>
 </div>
 <dialog id="guide" aria-labelledby="guide-title">
   <header><h2 id="guide-title" tabindex="-1" autofocus>使用說明</h2>
     <button class="icon" id="guide-close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="content">
     <p>查成大周圍的 YouBike 站現在和 30 分鐘後有沒有車，也能幫你規劃借車路線。</p>
+    <section>
     <h3>看地圖</h3>
     <p>圓點裡的數字是數量，顏色代表多寡：</p>
     <div class="colors"><span><i class="dot" style="--c:var(--low)"></i>0–2</span><span><i class="dot" style="--c:var(--mid)"></i>3–5</span><span><i class="dot" style="--c:var(--good)"></i>6 以上</span><span><i class="dot" style="--c:var(--off)"></i>暫停營運</span></div>
@@ -219,9 +282,14 @@ tbody th { font-size: 15px; color: var(--text); }
       <li><b>可借車／可還位</b>：看有幾台車，或有幾個空位可以還車。</li>
       <li><b>現在／30 分鐘後</b>：看目前的數量，或預測的數量。</li>
       <li><b>立體</b>：切換立體或平面地圖。</li>
+      <li><b>太陽／月亮圖示</b>：切換淺色或深色。</li>
     </ul>
+    </section>
+    <section>
     <h3>查站點</h3>
     <p id="guide-station"></p>
+    </section>
+    <section>
     <h3>規劃路線</h3>
     <ul>
       <li>點「從哪裡出發？」和「要去哪裡？」，輸入地點，或在地圖上選位置。</li>
@@ -229,10 +297,15 @@ tbody th { font-size: 15px; color: var(--text); }
       <li>點卡片切換路線，再點一次可以展開或收合步驟。</li>
       <li>按卡片下方的三個按鈕，可以用 Google 地圖一段一段導航。</li>
     </ul>
+    </section>
+    <section>
     <h3>騎小路</h3>
     <p>不想騎在大馬路上，就選「騎小路」。它會盡量避開大路，可能多繞一點。</p>
+    </section>
+    <section>
     <h3>你的位置</h3>
     <p>只有你按下定位按鈕、並且同意時，才會讀取你的位置，用來算這一次的路線，<b>我們不會儲存</b>。不想提供的話，自己輸入起點就好。</p>
+    </section>
     <p class="note">預測平均誤差約 1.4 台，時間也是估計值，請以現場為準。<br>想看更多，請讀<a href="https://github.com/F34121094/youbike-ncku/blob/main/docs/user-guide.md" target="_blank" rel="noopener">完整使用說明書</a>。本網站是學生專題，和 YouBike 官方無關。</p>
   </div>
 </dialog>
@@ -242,7 +315,19 @@ tbody th { font-size: 15px; color: var(--text); }
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const COLORS = { fast: "#5aa9ff", quiet: "#35d6c3", lesswalk: "#c39bff" };
+// 路線顏色：line 畫在地圖和色帶上，block 是卡片選中時的底色（配白字）
+const COLORS = {
+  light: { fast: { line: "#0b5cad", block: "#0b5cad" }, quiet: { line: "#00786a", block: "#00786a" }, lesswalk: { line: "#7c3fa0", block: "#7c3fa0" } },
+  dark: { fast: { line: "#6fb1ff", block: "#1c5a9e" }, quiet: { line: "#3fd3bd", block: "#0a6e61" }, lesswalk: { line: "#cf9df0", block: "#74409a" } },
+};
+const colors = key => COLORS[theme.name][key];
+// 底圖顏色；major 是大路，加亮後騎小路時看得出避開了哪裡
+const MAP_COLORS = {
+  light: { ground: "#eef0f1", water: "#b5d3dc", green: "#d3e0c6", minor: "#ffffff", path: "#e0e4e6", major: "#dcc47c", label: "#4f5960", halo: "#f6f7f8",
+           building: ["#d9dee1", "#c6cdd2", "#a9b3ba"], ink: "#14191d", paper: "#ffffff" },
+  dark: { ground: "#101416", water: "#1b3140", green: "#1a2c23", minor: "#30373c", path: "#272d31", major: "#6b5f3c", label: "#b9bfc3", halo: "#0c0f11",
+          building: ["#2b3339", "#3a444c", "#59656e"], ink: "#ffffff", paper: "#0c0f11" },
+};
 const FONT = ["Noto Sans Bold"];
 const state = { stations: [], what: "bikes", when: "now", station: null, hover: null, active: null,
                 points: { from: null, to: null }, request: null, route: null, chosen: 0, open: true, waiting: false };
@@ -311,8 +396,9 @@ function update(args) {
   splash.finish("data");
   state.stations = args.stations;
   const s = $("status");
-  s.textContent = args.is_live ? `${args.time.slice(11)} 更新 · 預測平均誤差 ${args.mae.toFixed(1)} 台`
-                               : `連不上即時資料，顯示的是 ${args.time} 的紀錄`;
+  const texts = args.is_live ? [`${args.time.slice(11)} 更新`, `預測平均誤差 ${args.mae.toFixed(1)} 台`]
+                             : ["連不上即時資料", `顯示 ${args.time.slice(5)} 的紀錄`];
+  s.replaceChildren(...texts.map(textContent => el("span", { textContent })));
   s.classList.toggle("stale", !args.is_live);
   if (args.route && args.route.id === state.request) {
     const fresh = state.waiting;
@@ -339,8 +425,8 @@ const valueOf = s => Math.round(s[state.what + (state.when === "30" ? "_30" : ""
 // ---------- 手機版面 ----------
 /** 切換鈕在手機放進上方面板，在電腦放在右上角 */
 function layout() {
-  if (phone.matches) { $("trip").after($("view")); document.querySelector(".brand").append($("help")); }
-  else { document.body.insertBefore($("view"), $("tip")); $("view").append($("help")); }
+  if (phone.matches) { $("trip").after($("view")); document.querySelector(".brand").append($("tools")); }
+  else { document.body.insertBefore($("view"), $("tip")); $("view").append($("tools")); }
 }
 phone.addEventListener("change", layout);
 layout();
@@ -521,12 +607,14 @@ function googleMaps(line, mode, via = []) {
 function navCard(o) {
   // Google 會自己選路，所以騎小路要帶中途點，才會照我們的路走（手機瀏覽器最多 3 個）
   const quiet = o.label.includes("騎小路"), link = (textContent, href, label) =>
-    el("a", { textContent, href, target: "_blank", rel: "noopener", "aria-label": label });
-  return el("div", { className: "card nav" },
+    el("a", { href, target: "_blank", rel: "noopener", "aria-label": label }, el("b", { textContent }));
+  const card = el("div", { className: "card nav" },
     el("p", { className: "sub", textContent: "用 Google 地圖導航，到了再回來按下一段" }),
-    link("1 走去借車", googleMaps(o.walk1.line, "walking"), `導航：走到「${o.start.name}」借車`),
-    link("2 騎去還車", googleMaps(o.ride.line, "bicycling", quiet ? pointsAlong(o.ride.line, 3) : []), `導航：騎到「${o.end.name}」還車`),
-    link("3 走到終點", googleMaps(o.walk2.line, "walking"), "導航：走到目的地"));
+    link("走去借車", googleMaps(o.walk1.line, "walking"), `導航：走到「${o.start.name}」借車`),
+    link("騎去還車", googleMaps(o.ride.line, "bicycling", quiet ? pointsAlong(o.ride.line, 3) : []), `導航：騎到「${o.end.name}」還車`),
+    link("走到終點", googleMaps(o.walk2.line, "walking"), "導航：走到目的地"));
+  card.style.setProperty("--c", colors(o.key).line);
+  return card;
 }
 
 function renderRoutes() {
@@ -547,7 +635,8 @@ function fillRoutes() {
         if (!on) fitRoute();
         document.querySelector(".option.on").scrollIntoView({ block: "nearest" });
       } });
-    card.style.setProperty("--c", COLORS[o.key]);
+    card.style.setProperty("--c", colors(o.key).line);
+    card.style.setProperty("--on", colors(o.key).block);
     card.append(
       el("div", { className: "top" }, el("span", { className: "label", textContent: o.label }),
         el("span", { className: "total" }, String(o.total_min), el("small", { textContent: " 分鐘" }))),
@@ -589,7 +678,7 @@ function stationData() {
     const dim = !!o && ![o.start.id, o.end.id, state.station].includes(s.id), selected = s.id === state.station;
     // 淡化寫在顏色的透明度裡，圖層的 opacity 留給滑動動畫用
     return feature("Point", [s.lon, s.lat], { id: s.id, text: s.in_service ? String(valueOf(s)) : "–", selected,
-      color: colorOf(s) + (dim ? "4d" : "ff"), ring: selected ? "#ffffffff" : dim ? "#15181b4d" : "#15181bff", ink: dim ? "#15181b66" : "#15181bff" });
+      color: colorOf(s) + (dim ? "4d" : "ff"), ring: selected ? MAP_COLORS[theme.name].ink : dim ? "#15181b4d" : "#15181bff", ink: dim ? "#15181b66" : "#15181bff" });
   }));
 }
 function drawStations() {
@@ -636,7 +725,7 @@ function drawRoutes() {
   if (!mapReady) return;
   const lines = [], stops = [], options = state.route?.options || [];
   options.forEach((o, i) => {
-    const on = i === state.chosen, color = COLORS[o.key];
+    const on = i === state.chosen, color = colors(o.key).line;
     lines.push(feature("LineString", o.ride.line, { kind: "ride", on, color }));
     if (!on) return;
     lines.push(feature("LineString", o.walk1.line, { kind: "walk", on }), feature("LineString", o.walk2.line, { kind: "walk", on }));
@@ -669,6 +758,35 @@ function stationAt({ x, y }) {
   return state.stations.filter(s => ids.has(s.id)).sort((a, b) => distance(a) - distance(b))[0];
 }
 
+const isPlaceLabel = l => l.type === "symbol" && !!l.layout?.["text-field"] && l.source === "openmaptiles" && l["source-layer"] !== "transportation";
+/** 依深淺色幫地圖上色 */
+function paintMap() {
+  if (!mapReady) return;
+  const m = MAP_COLORS[theme.name], paint = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
+  for (const [prop, color, ids] of [
+    ["background-color", m.ground, ["background"]],
+    ["fill-color", m.ground, ["landuse_residential"]],
+    ["fill-color", m.water, ["water"]], ["line-color", m.water, ["waterway"]],
+    ["fill-color", m.green, ["landuse_park", "landcover_wood"]],
+    ["line-color", m.minor, ["highway_minor"]], ["line-color", m.path, ["highway_path"]],
+    ["line-color", m.major, ["highway_major_inner", "highway_major_subtle", "highway_motorway_inner", "highway_motorway_subtle"]],
+    ["line-color", m.ground, ["highway_major_casing", "highway_motorway_casing"]],
+    ["line-color", m.paper, ["route-case"]], ["line-color", m.ink, ["route-walk"]],
+    ["circle-color", m.paper, ["stop-dot"]], ["circle-stroke-color", m.ink, ["stop-dot"]],
+    ["text-color", m.ink, ["stop-text"]], ["text-halo-color", m.paper, ["stop-text"]],
+  ]) ids.forEach(id => paint(id, prop, color));
+  for (const l of map.getStyle().layers)
+    if (isPlaceLabel(l)) { paint(l.id, "text-color", m.label); paint(l.id, "text-halo-color", m.halo); }
+  const [low, middle, high] = m.building;
+  paint("building-3d", "fill-extrusion-color", ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 0, low, 20, middle, 60, high]);
+}
+function setTheme(name) {
+  theme.name = name;
+  paintMap(); drawStations(); drawRoutes(); renderRoutes();
+}
+$("theme").onclick = () => { const name = theme.name === "dark" ? "light" : "dark"; theme.save(name); setTheme(name); };
+theme.system.addEventListener("change", e => { if (!theme.saved()) setTheme(e.matches ? "dark" : "light"); });
+
 function setupMap() {
   map = new maplibregl.Map({
     container: "map", style: "https://tiles.openfreemap.org/styles/dark",
@@ -681,22 +799,11 @@ function setupMap() {
   map.once("style.load", () => splash.finish("style"));
   map.on("load", () => {
     splash.finish("map");
-    // 底圖微調：地名用中文、草地與水面加一點顏色，大路加亮（騎小路時看得出避開了哪裡）
-    const paint = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
-    paint("background", "background-color", "#181b1e");
-    paint("water", "fill-color", "#1b3140");
-    paint("landuse_park", "fill-color", "#1c2e24"); paint("landcover_wood", "fill-color", "#1c2e24");
-    paint("highway_minor", "line-color", "#32383d"); paint("highway_path", "line-color", "#2a2f34");
-    paint("highway_major_inner", "line-color", "#6b5a35"); paint("highway_major_subtle", "line-color", "#6b5a35");
-    for (const l of map.getStyle().layers) {
-      if (l.type !== "symbol" || !l.layout?.["text-field"] || l["source-layer"] === "transportation") continue;
-      map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"]]);
-      paint(l.id, "text-color", "#b9bdbd"); paint(l.id, "text-halo-color", "#15181b");
-    }
+    for (const l of map.getStyle().layers)  // 地名用中文
+      if (isPlaceLabel(l)) map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"]]);
     map.setLayoutProperty("building", "visibility", "none");
     map.addLayer({ id: "building-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
       paint: {
-        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 0, "#343a40", 20, "#454d54", 60, "#66717a"],
         "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": .88 } });
     for (const id of ["routes", "stops", "stations-0", "stations-1"]) map.addSource(id, { type: "geojson", data: fc([]) });
@@ -704,15 +811,15 @@ function setupMap() {
     map.addLayer({ id: "route-other", type: "line", source: "routes", layout: round, filter: ["!", ["get", "on"]],
       paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": .4 } });
     map.addLayer({ id: "route-case", type: "line", source: "routes", layout: round, filter: ["all", ["get", "on"], ["==", ["get", "kind"], "ride"]],
-      paint: { "line-color": "#15181b", "line-width": 12 } });
+      paint: { "line-width": 15 } });
     map.addLayer({ id: "route-ride", type: "line", source: "routes", layout: round, filter: ["all", ["get", "on"], ["==", ["get", "kind"], "ride"]],
-      paint: { "line-color": ["get", "color"], "line-width": 7 } });
+      paint: { "line-color": ["get", "color"], "line-width": 9 } });
     map.addLayer({ id: "route-walk", type: "line", source: "routes", layout: round, filter: ["==", ["get", "kind"], "walk"],
-      paint: { "line-color": "#f3f1ea", "line-width": 5, "line-dasharray": [.1, 1.8] } });
+      paint: { "line-width": 5, "line-dasharray": [.1, 1.8] } });
     for (const n of [0, 1]) {
       map.addLayer({ id: `station-dot-${n}`, type: "circle", source: `stations-${n}`, paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 5, 13.5, 10, 16, 15], "circle-color": ["get", "color"],
-        "circle-stroke-width": ["case", ["get", "selected"], 4, 2], "circle-stroke-color": ["get", "ring"], "circle-translate-anchor": "viewport",
+        "circle-stroke-width": ["case", ["get", "selected"], 5, 2], "circle-stroke-color": ["get", "ring"], "circle-translate-anchor": "viewport",
         "circle-opacity-transition": { duration: 0 }, "circle-stroke-opacity-transition": { duration: 0 }, "circle-translate-transition": { duration: 0 } } });
       map.addLayer({ id: `station-text-${n}`, type: "symbol", source: `stations-${n}`,
         layout: { "text-field": ["get", "text"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 12, 7, 13.5, 11, 16, 15], "text-allow-overlap": true, "text-ignore-placement": true },
@@ -720,13 +827,14 @@ function setupMap() {
           "text-opacity-transition": { duration: 0 }, "text-translate-transition": { duration: 0 } } });
     }
     map.addLayer({ id: "stop-dot", type: "circle", source: "stops", filter: ["to-boolean", ["get", "end"]],
-      paint: { "circle-radius": 9, "circle-color": "#f3f1ea", "circle-stroke-width": 5, "circle-stroke-color": "#15181b" } });
+      paint: { "circle-radius": 8, "circle-stroke-width": 6 } });
     map.addLayer({ id: "stop-text", type: "symbol", source: "stops",
       layout: { "text-field": ["get", "label"], "text-font": FONT, "text-size": 15, "text-allow-overlap": true,
         "text-anchor": ["case", ["to-boolean", ["get", "end"]], "top", "bottom"],
         "text-offset": ["case", ["to-boolean", ["get", "end"]], ["literal", [0, 1]], ["literal", [0, -1.2]]] },
-      paint: { "text-color": "#ffffff", "text-halo-color": "#15181b", "text-halo-width": 2.5 } });
+      paint: { "text-halo-width": 2.5 } });
     mapReady = true;
+    paintMap();
     drawStations(); drawRoutes();
   });
   map.on("dragstart", () => document.activeElement?.blur());

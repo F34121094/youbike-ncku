@@ -1,6 +1,8 @@
 # 有 bike：使用說明書
 
-版本 2.0（2026-12-23）｜[更新了什麼](#版本紀錄)
+版本 3.0（2026-12-23）｜[更新了什麼](#版本紀錄)｜[改版歷程](design-history.md)
+
+> 目前的截圖是 2.0 版的外觀，操作方式相同，3.0 的新截圖會再補上。
 
 「有 bike」可以看成大周圍 YouBike 站點**現在**和**30 分鐘後**還有沒有車、有沒有空位，也能幫你規劃借車路線。
 
@@ -47,11 +49,11 @@ Mac / Linux：
 
 打開後會先看到載入畫面，進度條跑完後會淡出，進入地圖。網站剛啟動後的第一次會比較久（約 20 秒），之後大約幾秒。
 
-![載入畫面](images/08-loading.png)
+![載入畫面](images/v2/08-loading.png)
 
 ## 看懂地圖
 
-![網站首頁：立體地圖與所有站點](images/01-overview.png)
+![網站首頁：立體地圖與所有站點](images/v2/01-overview.png)
 
 每個圓點是一個 YouBike 站，**圓點裡的數字**是車數或空位數，顏色代表多寡：
 
@@ -67,11 +69,12 @@ Mac / Linux：
 - **可借車／可還位**：看還有幾台車，或還有幾個空位。
 - **現在／30 分鐘後**：看目前的數量，或模型預測的數量。
 - **立體**：切換立體視角與平面視角。
+- **太陽／月亮圖示**：切換淺色或深色。沒有選過的話，會跟著手機或電腦的設定。
 - **書本圖示**：打開[網站內的使用說明](#網站內的使用說明)。
 
 切換數量時，舊的數字會滑出淡掉，新的數字從你點的那一側滑入。
 
-![切換成 30 分鐘後的預測](images/02-forecast.png)
+![切換成 30 分鐘後的預測](images/v2/02-forecast.png)
 
 操作地圖：
 
@@ -87,12 +90,12 @@ Mac / Linux：
 
 忘記怎麼操作時，不用回來翻這份文件，點**書本圖示**就能看精簡版的說明：
 
-- 電腦：在右上角「立體」的右邊。
+- 電腦：在畫面最右上角。
 - 手機：在最上面一排的右邊，和「有 bike」同一排。
 
 | 電腦 | 手機 |
 |---|---|
-| <img src="images/09-guide.png" width="560" alt="電腦上的使用說明視窗"> | <img src="images/phone_book.PNG" width="200" alt="手機上的使用說明視窗"> |
+| <img src="images/v2/09-guide.png" width="560" alt="電腦上的使用說明視窗"> | <img src="images/v2/phone_book.PNG" width="200" alt="手機上的使用說明視窗"> |
 
 按右上角的叉叉、點視窗外的空白處，或按 `Esc` 就能關閉。
 
@@ -102,7 +105,7 @@ Mac / Linux：
 
 點一下站點，資訊會固定顯示在左側：
 
-![點站點後左側的資訊卡，和滑鼠移到站點時浮出的資訊](images/station_green.png)
+![點站點後左側的資訊卡，和滑鼠移到站點時浮出的資訊](images/v2/station_green.png)
 
 - **站名的底色**：和地圖上的圓點同色，一眼就看得出多寡。切換成「可還位」或「30 分鐘後」時，顏色也會跟著變。
 - **現在**：目前的可借車數和可還空位。
@@ -111,7 +114,7 @@ Mac / Linux：
 
 | 紅：0–2 | 黃：3–5 | 灰：暫停營運 |
 |---|---|---|
-| ![紅色的站點](images/station_red.png) | ![黃色的站點](images/station_yellow.png) | ![暫停營運的站點](images/station_not_able.png) |
+| ![紅色的站點](images/v2/station_red.png) | ![黃色的站點](images/v2/station_yellow.png) | ![暫停營運的站點](images/v2/station_not_able.png) |
 
 按「從這裡出發」或「去這裡」，可以直接用這一站規劃路線。
 
@@ -124,9 +127,9 @@ Mac / Linux：
 2. 兩個都選好後，會自動列出路線。點卡片可以切換，地圖會同時畫出來；再點一次可以展開或收合步驟。用不到的站點會變淡。
 3. 目的地右邊的按鈕可以把起點和目的地對調。
 
-![搜尋地點](images/04-search.png)
+![搜尋地點](images/v2/04-search.png)
 
-![路線規劃結果：最快路線](images/05-route-fast.png)
+![路線規劃結果：最快路線](images/v2/05-route-fast.png)
 
 每張卡片會告訴你：
 
@@ -146,6 +149,8 @@ Mac / Linux：
 | 騎小路 | 不想騎在大馬路上 |
 | 少走路 | 希望借車、還車的站離得近 |
 
+![少走路的路線](images/v2/less_walk.png)
+
 如果其中幾種算出來一模一樣，會合併成一張卡片，例如「最快・少走路」。
 
 第一條路線會避開快沒車或快沒空位的站。如果因此比其他路線慢，名稱會改成「較有把握」；其他路線若要用到這種站，卡片上會用黃字提醒。
@@ -158,7 +163,7 @@ Mac / Linux：
 2. **騎去還車**：騎到還車的站。
 3. **走到終點**：還車後走到目的地。
 
-<img src="images/phone_navigation.PNG" width="240" alt="手機上的三個導航按鈕">
+<img src="images/v2/phone_navigation.PNG" width="240" alt="手機上的三個導航按鈕">
 
 到了再回到網站按下一段。分成三段，是因為 Google 地圖不能在同一趟導航裡混合走路和騎車。
 
@@ -179,7 +184,7 @@ Mac / Linux：
 | 最快 | 24 分鐘 | 1.7 公里 |
 | 騎小路 | 28 分鐘 | 124 公尺 |
 
-![同一趟路的騎小路路線](images/06-route-quiet.png)
+![同一趟路的騎小路路線](images/v2/06-route-quiet.png)
 
 我們在成大周圍隨機測試 60 趟，騎小路平均把大路從 1,104 公尺降到 155 公尺，總時間多約 1.3 分鐘。
 
@@ -195,7 +200,7 @@ Mac / Linux：
 
 | 首頁 | 站點 | 最快 | 騎小路 |
 |---|---|---|---|
-| <img src="images/phone_lobby.PNG" width="240" alt="手機首頁"> | <img src="images/phone_station.PNG" width="240" alt="手機上的站點資訊"> | <img src="images/phone_fast_road.PNG" width="240" alt="手機上的最快路線"> | <img src="images/phone_little_road.PNG" width="240" alt="手機上的騎小路路線"> |
+| <img src="images/v2/phone_lobby.PNG" width="240" alt="手機首頁"> | <img src="images/v2/phone_station.PNG" width="240" alt="手機上的站點資訊"> | <img src="images/v2/phone_fast_road.PNG" width="240" alt="手機上的最快路線"> | <img src="images/v2/phone_little_road.PNG" width="240" alt="手機上的騎小路路線"> |
 
 路線的例子是從臺南文化創意產業園區到長榮高中：最快 16 分鐘、大路 1.4 公里；騎小路 17 分鐘、大路只有 332 公尺。
 
@@ -242,6 +247,12 @@ YouBike 官方資料暫時抓不到，畫面會改用手邊最新的一筆紀錄
 - 建築高度來自 OpenStreetMap，沒有標示高度的建築會用預設值，和實際不一定相同。
 
 ## 版本紀錄
+
+**3.0（2026-12-23）**
+- 全新外觀：改成捷運路線圖的風格，每條路線有自己的顏色和編號。
+- 新增淺色模式，可以和深色互相切換，網站會記住你的選擇。
+- 步驟改成路線圖：騎車是實線，走路是點線。
+- 導航改成三站路線圖和三個按鈕，比較好按。
 
 **2.0（2026-12-23）**
 - 網站正式上線：https://1151-ncku-yo-bike.streamlit.app/

@@ -784,7 +784,18 @@ $("guide").addEventListener("click", e => { if (e.target === $("guide")) $("guid
 
 // ---------- 啟動 ----------
 fetch("places.json").then(r => r.json()).then(p => { places = p; }).catch(() => {});
-if (window.maplibregl) setupMap();
+/** Streamlit 一開始會把這個頁面藏起來（大小是 0），這時建立地圖會變成預設的 400×300，
+    而且 MapLibre 會忽略第一次的大小變化，畫面就只剩一小塊。所以等有大小才建立，之後大小不合也馬上修正 */
+function watchSize() {
+  const box = $("map");
+  new ResizeObserver(() => {
+    if (!box.clientWidth || !box.clientHeight) return;
+    if (!map) return setupMap();
+    const c = map.getCanvas();
+    if (c.clientWidth !== box.clientWidth || c.clientHeight !== box.clientHeight) map.resize();
+  }).observe(box);
+}
+if (window.maplibregl) watchSize();
 else splash.fail("地圖載入失敗，請檢查網路後重新整理。");
 send("streamlit:componentReady", { apiVersion: 1 });
 setInterval(() => { if (!document.hidden && !state.waiting && state.stations.length) ask(); }, 60000);  // 每分鐘更新車數

@@ -136,7 +136,8 @@ tbody th { font-size: 15px; color: var(--text); }
 .seg, .tools { display: flex; background: var(--sign); color: var(--sign-text); }
 .seg button { height: 44px; padding: 5px 14px 0; border-bottom: 5px solid transparent; color: var(--sign-muted); font-weight: 700; white-space: nowrap; }
 .seg button[aria-pressed=true] { color: var(--sign-text); border-bottom-color: var(--brand); }
-.tools button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+.tools button { width: 44px; height: 44px; padding: 5px 0 0; display: grid; place-items: center; border-bottom: 5px solid transparent; }
+.tools button[aria-pressed=true] { border-bottom-color: var(--brand); }
 :root[data-theme=dark] .sun, :root:not([data-theme=dark]) .moon { display: none; }  /* 圖示顯示目前是淺色或深色 */
 #legend { position: absolute; right: 16px; bottom: 36px; background: var(--panel); padding: 8px 14px; font-size: 13px; display: flex; gap: 14px; }
 #legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c); }
@@ -225,7 +226,7 @@ tbody th { font-size: 15px; color: var(--text); }
   .actions button { height: 46px; }
   .maplibregl-ctrl-bottom-right { bottom: var(--sheet, 0px); }
 }
-@media (max-width: 370px) { .seg button { padding: 5px 8px 0; } }
+@media (max-width: 370px) { .logo { font-size: 20px; } .brand { gap: 7px; } .tools button { width: 40px; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }
 </style>
 </head>
@@ -263,8 +264,8 @@ tbody th { font-size: 15px; color: var(--text); }
 <div id="view">
   <div class="seg" data-set="what"><button data-v="bikes" aria-pressed="true">可借車</button><button data-v="spaces" aria-pressed="false">可還位</button></div>
   <div class="seg" data-set="when"><button data-v="now" aria-pressed="true">現在</button><button data-v="30" aria-pressed="false">30 分鐘後</button></div>
-  <div class="seg"><button id="tilt" aria-pressed="true">立體</button></div>
   <div class="tools" id="tools">
+    <button id="tilt" aria-pressed="true" title="切換立體或平面" aria-label="立體地圖"><svg viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4zM4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg></button>
     <button id="theme" title="切換深色或淺色" aria-label="切換深色或淺色"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
     <button id="help" title="使用說明" aria-label="使用說明" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></button>
   </div>
@@ -281,7 +282,7 @@ tbody th { font-size: 15px; color: var(--text); }
     <ul>
       <li><b>可借車／可還位</b>：看有幾台車，或有幾個空位可以還車。</li>
       <li><b>現在／30 分鐘後</b>：看目前的數量，或預測的數量。</li>
-      <li><b>立體</b>：切換立體或平面地圖。</li>
+      <li><b>方塊圖示</b>：切換立體或平面地圖。</li>
       <li><b>太陽／月亮圖示</b>：切換淺色或深色。</li>
     </ul>
     </section>

@@ -498,7 +498,7 @@ function update(args) {
   if (args.weather || rain.preview) s.append(weatherTag(rain.preview ? { ...args.weather, rain: true, preview: true } : args.weather));
   rain.set(rain.preview || !!args.weather?.rain);
   s.classList.toggle("stale", !args.is_live);
-  state.time = args.time; state.live = args.is_live;
+  state.time = args.time;
   if (args.route && args.route.id === state.request) {
     const fresh = state.waiting;
     state.route = args.route; state.waiting = false;
@@ -753,7 +753,7 @@ function renderUsual() {
   const plot = el("div", { className: "plot" });
   const low = values.indexOf(Math.min(...values)), clock = i => `${String(i >> 1).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
   box.replaceChildren(el("h3", { textContent: `${day}平均${what}` }), plot,
-    el("p", {}, `線是平均，圓點是${state.live ? "現在" : "紀錄當時"}。平均最少在 `, el("b", { textContent: clock(low) }), `，約 ${Math.round(values[low])} ${unit}。`,
+    el("p", {}, `線是平均，圓點是目前。平均最少在 `, el("b", { textContent: clock(low) }), `，約 ${Math.round(values[low])} ${unit}。`,
       el("br"), `依 ${usual.from}–${usual.to} 的紀錄`));
 
   const now = s[state.what], W = plot.clientWidth, H = phone.matches ? 130 : 160, left = 26, right = 10, top = 24, bottom = 22;
@@ -773,7 +773,7 @@ function renderUsual() {
   chart.append(svg("polyline", { class: "curve", points: values.map((_, i) => at(i).join()).join(" ") }));
   const big = svg("g", {});
   if (s.in_service) {
-    const px = x(date.getHours() + date.getMinutes() / 60), py = y(now), text = `${state.live ? "現在" : "當時"} ${now}`;
+    const px = x(date.getHours() + date.getMinutes() / 60), py = y(now), text = `目前 ${now}`;
     const dot = svg("circle", { class: "now", cx: px, cy: py, r: 8 }), tx = Math.min(Math.max(px, left + 26), W - right - 26);
     // 文字放在圓點上方；會壓到折線時改放下方，下方也放不下就放到折線上面
     const near = values.map((_, i) => at(i)).filter(([a]) => Math.abs(a - tx) < 34).map(([, b]) => b);

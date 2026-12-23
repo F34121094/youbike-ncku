@@ -13,10 +13,24 @@
 | 1. 收集資料 | `collect/collect.py` | 每 15 分鐘向交通部 TDX 抓一次台南市 YouBike 即時車數，只留成大周圍 1.5 公里內的站（目前 61 站）；同時另外記錄 YouBike 官方資料，用來交叉核對，TDX 中斷時也拿來補資料 |
 | 2. 整理資料 | `process/clean.py` | 清理資料、算出「現在車數、15/30 分鐘前車數、幾點、星期幾、天氣」等特徵 |
 | 3. 訓練模型 | `model/train.py` | 用特徵預測 30 分鐘後的可借車數，比較幾個模型的誤差 |
-| 4. 做網站 | `app/app.py` | 用 Streamlit 做網頁，在地圖上顯示每站的預測結果 |
+| 4. 做網站 | `app/app.py` | 用 Streamlit 做網頁：立體地圖、每站即時車數與預測、借車路線規劃（含騎小路） |
 
 每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
 上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
+
+## 網站初版
+
+![網站首頁：立體地圖與所有站點](docs/images/01-overview.png)
+
+- **立體地圖**：成大周圍 61 站現在與 30 分鐘後的可借車數、可還空位。
+- **路線規劃**：走到哪站借車、騎多久、停在哪站、離目的地多遠。
+- **騎小路**：盡量避開大路的騎車路線。
+
+![騎小路路線](docs/images/06-route-quiet.png)
+
+👉 操作方式見 **[使用說明書](docs/user-guide.md)**
+
+**預測效果**：用 2026-12-16 ～ 12-23 的資料測試，平均誤差 **1.44 台**，比直接猜「和現在一樣」（1.63 台）少約 11.5%。詳見 [`model/README.md`](model/README.md)。
 
 ## 資料夾說明
 
@@ -27,6 +41,7 @@ youbike-ncku/
 ├── .gitignore                 ← 告訴 git 哪些檔案不要上傳（例如金鑰 .env）
 ├── .env.example               ← 金鑰檔範本（複製成 .env 再填入真的金鑰）
 ├── data/
+│   ├── roads.json             ← 成大周圍道路（fetch_map_data.py 產生）
 │   ├── stations.csv           ← 站點資訊（collect.py 第一次執行時產生）
 │   ├── raw/youbike_raw.csv    ← 原始可借車數，每 15 分鐘累積一批（collect.py 產生，後續步驟都用這份）
 │   ├── raw/youbike_official_raw.csv ← YouBike 官方資料，同一時間另外記一份，用來核對 TDX（collect.py 產生）
@@ -35,8 +50,11 @@ youbike-ncku/
 ├── collect/collect.py         ← 步驟 1：抓資料
 ├── collect/fetch_weather.py   ← 步驟 2 之前：抓天氣（Open-Meteo，免金鑰、不花 TDX 點數）
 ├── process/clean.py           ← 步驟 2：整理資料
+├── collect/fetch_map_data.py  ← 抓 OpenStreetMap 道路與地點（網站的路線規劃用，抓一次就好）
+├── model/bike_model.py        ← 最終模型的程式（train.py 和 app 共用）
 ├── model/train.py             ← 步驟 3：訓練模型
-├── app/app.py                 ← 步驟 4：網站
+├── app/app.py                 ← 步驟 4：網站（routing.py 路線規劃、live.py 即時資料與預測、map_component/ 地圖畫面）
+├── docs/user-guide.md         ← 網站使用說明書（圖片在 docs/images/）
 ├── tools/check_data.py        ← 檢查收集到的資料、估算 TDX 點數
 ├── tools/make_fake_data.py    ← 產生假資料（開發用）
 ├── models/                    ← 訓練好的模型 model.joblib（train.py 產生）
@@ -128,7 +146,7 @@ youbike-ncku/
 
 ### `models/model.joblib`（由 `model/train.py` 產生）
 
-用 `joblib.dump()` 存下的 scikit-learn 模型，`app/app.py` 用 `joblib.load()` 讀取。
+用 `joblib.dump()` 存下的 `BikeModel`（`model/bike_model.py`），`app/app.py` 用 `joblib.load()` 讀取。
 
 ## 本機執行方式
 

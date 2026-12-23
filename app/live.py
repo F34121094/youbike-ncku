@@ -1,0 +1,95 @@
+"""live.py — 抓即時車數與天氣，並用模型預測 30 分鐘後的車數（給 app.py 用）"""
+
+import sys
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "model"))    # joblib 讀模型時需要 bike_model.py
+sys.path.insert(0, str(ROOT / "collect"))
+from bike_model import INPUT_COLS  # noqa: E402
+from fetch_weather import fetch_weather  # noqa: E402
+
+OFFICIAL_URL = "https://apis.youbike.com.tw/json/station-yb2.json"  # 免金鑰、不花 TDX 點數
+RAIN_MM = 0.1  # 和 process/clean.py 一樣
+
+
+def load_model():
+    return joblib.load(ROOT / "models" / "model.joblib")
+
+
+def load_stations() -> pd.DataFrame:
+    df = pd.read_csv(ROOT / "data" / "stations.csv")
+    df["station_name"] = df["station_name"].str.removeprefix("YouBike2.0_")
+    return df
+
+
+def now_taipei() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="Asia/Taipei").tz_localize(None)
+
+
+def fetch_official() -> pd.DataFrame:
+    """YouBike 官方即時資料。官方的 available_spaces 是「可借車數」、empty_spaces 是「可還空位」。"""
+    resp = requests.get(OFFICIAL_URL, timeout=30)
+    resp.raise_for_status()
+    return pd.DataFrame([
+        {"station_id": "TNN" + s["station_no"], "bikes": s["available_spaces"],
+         "spaces": s["empty_spaces"], "in_service": s["status"] == 1}
+        for s in resp.json()
+    ])
+
+
+def last_collected() -> tuple[pd.DataFrame, pd.Timestamp]:
+    """官方 API 連不上時的備援：收集資料裡最後一批（不是即時的，網頁會標示時間）。"""
+    raw = pd.read_csv(ROOT / "data" / "raw" / "youbike_raw.csv", parse_dates=["fetch_time"])
+    time = raw["fetch_time"].max()
+    raw = raw[raw["fetch_time"] == time].rename(columns={"available_bikes": "bikes", "available_spaces": "spaces"})
+    raw["in_service"] = (raw["bikes"] + raw["spaces"]) > 0
+    return raw[["station_id", "bikes", "spaces", "in_service"]], time
+
+
+def current_weather(time: pd.Timestamp) -> tuple[float, int]:
+    """最近一個已經過去的整點的 (氣溫, 是否下雨)，和訓練時的定義相同。"""
+    day = f"{time:%Y-%m-%d}"
+    w = fetch_weather(day, day)
+    row = w[w["time"] <= time].iloc[-1]
+    return float(row["temperature"]), int(row["precipitation"] >= RAIN_MM)
+
+
+def predict(model, live: pd.DataFrame, time: pd.Timestamp, temperature: float, is_rain: int) -> np.ndarray:
+    X = live.assign(
+        time=time,
+        bikes_now=live["bikes"],
+        # 網頁沒有 15 / 30 分鐘前的紀錄，用現在的車數代替。
+        # 在測試集上這樣做的 MAE 幾乎不變（1.441 → 1.442）
+        bikes_15min_ago=live["bikes"], bikes_30min_ago=live["bikes"],
+        hour=time.hour, weekday=time.weekday(), is_weekend=int(time.weekday() >= 5),
+        temperature=temperature, is_rain=is_rain,
+    )
+    return model.predict(X[INPUT_COLS])
+
+
+def snapshot(model, stations: pd.DataFrame) -> dict:
+    """目前所有站的狀態與預測。"""
+    time, is_live = now_taipei(), True
+    try:
+        status = fetch_official()
+    except (requests.RequestException, ValueError, KeyError):
+        status, time = last_collected()
+        is_live = False
+    try:
+        temperature, is_rain = current_weather(time)
+    except (requests.RequestException, ValueError, KeyError, IndexError):
+        temperature, is_rain = np.nan, 0  # 模型可以接受氣溫是空值
+
+    df = stations.merge(status, on="station_id", how="left")
+    df["in_service"] = df["in_service"].eq(True) & df["bikes"].notna()
+    df[["bikes", "spaces"]] = df[["bikes", "spaces"]].fillna(0).astype(int)
+    total = df["bikes"] + df["spaces"]
+    df["bikes_30"] = np.minimum(predict(model, df, time, temperature, is_rain), total)
+    df["spaces_30"] = total - df["bikes_30"]
+    return {"time": f"{time:%Y-%m-%d %H:%M}", "is_live": is_live, "stations": df}

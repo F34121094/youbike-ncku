@@ -1,33 +1,33 @@
 # app/ — Streamlit 網站
 
-## 這個資料夾負責什麼
-`app.py` 是給使用者看的網站：在地圖上顯示成大周圍的 YouBike 站，以及每站 30 分鐘後的預測可借車數和模型表現。
+## 功能
+- **立體地圖**：成大周圍所有站點，可以切換「可借車／可還位」和「現在／30 分鐘後」。
+- **點站點**：現在的車數、空位，以及 30 分鐘後的預測；可能缺車或沒空位時會提醒。
+- **路線規劃**：選起點和目的地（搜尋、點地圖或用自己的位置），列出「走到哪站借車 → 騎到哪站還車 → 走到目的地」的距離與時間。
+  - **最快**、**騎小路**（盡量避開大路）、**少走路** 三種，結果一樣時合併成一張。
+  - 會用預測估計「走到的時候」還有沒有車、有沒有空位，避開快沒車的站。
 
-## 輸入
-| 檔案 | 欄位 / 內容 |
+## 檔案
+| 檔案 | 做什麼 |
 |---|---|
-| `data/stations.csv` | station_id, station_name, lat, lon, capacity |
-| `data/processed/features.csv` | station_id, time, bikes_now, bikes_15min_ago, bikes_30min_ago, hour, weekday, is_weekend, temperature, is_rain, capacity, bikes_after_30min |
-| `models/model.joblib` | train.py 存下的模型 |
-| `results/metrics.csv` | model_name, mae |
-| `results/predictions.csv` | station_id, time, actual, predicted |
+| `app.py` | 主程式：組合資料，傳給地圖 |
+| `live.py` | YouBike 官方即時車數、Open-Meteo 天氣、模型預測 |
+| `routing.py` | 路線規劃（OpenStreetMap 道路 + Dijkstra） |
+| `map_component/index.html` | 整個畫面（MapLibre 地圖） |
+| `map_component/places.json` | 可以搜尋的地點（`collect/fetch_map_data.py` 產生） |
 
-各檔案完成後的樣子見 [`process/README.md`](../process/README.md)（features.csv）和 [`model/README.md`](../model/README.md)（model.joblib、metrics.csv、predictions.csv）。
+輸入檔：`data/stations.csv`、`data/roads.json`、`models/model.joblib`、`results/metrics.csv`。
 
-`clean.py`、`train.py` 還沒做完時，先產生全部的假輸入來開發（用 `stations.csv` 的真站點，地圖位置是對的；時間在 2025 年）：
-
+## 執行
 ```bash
-python tools/make_fake_data.py --role app
+streamlit run app/app.py
 ```
+打開 http://localhost:8501 。需要網路（底圖、即時車數）。
 
-如果 `features.csv` 已經有真資料，它會沿用真資料，只產生 model 和 results。
-
-## 輸出
-不產生檔案，輸出是網頁畫面。
-
-## 做完的檢查方式
-1. 在專案根目錄執行 `streamlit run app/app.py`，瀏覽器會自動打開 http://localhost:8501 。
-2. 地圖中心在成大，站點數量和 `data/stations.csv` 的行數 − 1 相同。
-3. 點站點能看到站名、現在車數、預測車數；預測值不會是負數、也不會超過 capacity。
-4. 模型表現區塊顯示的 MAE 和 `results/metrics.csv` 一致。
-5. 把 `models/model.joblib` 暫時改名，網頁應顯示提示訊息，而不是一大串紅色錯誤。
+## 限制
+- 即時車數用 YouBike 官方 API，不花 TDX 點數，每分鐘最多抓一次。**官方可能擋雲端主機（403）**，部署後要確認；被擋時會改用收集到的最後一批資料，並在標題下方顯示資料時間。
+- 只能預測 30 分鐘後；路線卡片上「到的時候」的數量，是在現在與 30 分鐘後之間按比例估計。
+- 時間是估計值：走路時速 4.5 公里、騎車 12 公里、借還車各 1 分鐘，沒有計算實際紅綠燈。
+- 「大路」依 OpenStreetMap 的道路等級與車道數判斷，不是實際車流或事故資料，不代表小路一定安全。
+- 建築高度來自 OpenStreetMap，沒有標高度的建築是預設值。
+- 只支援成大周圍（`fetch_map_data.py` 的 `BBOX` 範圍）。

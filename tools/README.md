@@ -1,5 +1,7 @@
 # tools/ — 開發用小工具
 
+> 2026-12-23 起 features.csv、模型和結果都已經是真的，不再需要 `make_fake_data.py`；它產生的假模型也不能給現在的網站用。
+
 ## check_data.py — 檢查收集到的資料、估算 TDX 點數
 
 ```bash

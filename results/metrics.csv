@@ -1,0 +1,5 @@
+model_name,mae
+baseline,1.6292
+linear_regression,1.801
+random_forest,1.7488
+gradient_boosting_history,1.4419

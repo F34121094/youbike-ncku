@@ -1,7 +1,9 @@
 pandas
 requests
 python-dotenv
-scikit-learn
+# 要和訓練 model.joblib 的版本一樣，不同版本可能讀不進來
+scikit-learn==1.10.0
+scipy
 joblib
 matplotlib
 seaborn

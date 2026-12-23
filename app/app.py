@@ -1,50 +1,75 @@
 """
-app.py — Streamlit 網站：在地圖上顯示成大周圍站點，並顯示 30 分鐘後的預測可借車數（骨架，待組員實作）
+app.py — 成大周圍 YouBike 地圖：即時車數、30 分鐘後預測、路線規劃
 
 輸入：
-    data/stations.csv            station_id, station_name, lat, lon, capacity
-    data/processed/features.csv  （取每站最新一筆當作預測的輸入）
-    models/model.joblib          train.py 訓練好的模型
-    results/metrics.csv          model_name, mae
-    results/predictions.csv      station_id, time, actual, predicted
-
-輸出：
-    網頁（不產生檔案）
+    data/stations.csv                    站點
+    data/roads.json                      道路（collect/fetch_map_data.py）
+    app/map_component/places.json        可以搜尋的地點（collect/fetch_map_data.py）
+    models/model.joblib                  模型（model/train.py）
+    results/metrics.csv                  模型誤差（model/train.py）
+    YouBike 官方 API、Open-Meteo         即時車數與天氣
 
 執行方式（在專案根目錄）：
     streamlit run app/app.py
+
+畫面都在 app/map_component/index.html；這支程式負責算資料，把結果傳給地圖。
 """
 
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
+
+import live
+from routing import Router
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIONS_CSV = ROOT / "data" / "stations.csv"
-FEATURES_CSV = ROOT / "data" / "processed" / "features.csv"
-MODEL_FILE = ROOT / "models" / "model.joblib"
-METRICS_CSV = ROOT / "results" / "metrics.csv"
-PREDICTIONS_CSV = ROOT / "results" / "predictions.csv"
 
-st.set_page_config(page_title="成大周圍 YouBike 預測", layout="wide")
-st.title("成大周圍 YouBike：30 分鐘後可借車數預測")
-st.info("網站還在開發中（app/app.py 目前只是骨架）")
+st.set_page_config(page_title="成大 YouBike 預報", page_icon="🚲", layout="wide")
+# 讓地圖元件佔滿整個畫面
+st.markdown("""<style>
+  header, footer, [data-testid="stToolbar"], [data-testid="stStatusWidget"] {display: none !important}
+  .stApp {background: #15181b}
+  [data-testid="stMain"] {overflow: hidden}
+  iframe {position: fixed; inset: 0; width: 100vw !important; height: 100dvh !important; z-index: 10}
+</style>""", unsafe_allow_html=True)
 
-# 區塊 1：讀資料
-#   - 用 @st.cache_data 包住讀 CSV 的函式、@st.cache_resource 包住 joblib.load，避免每次重整都重讀
-#   - 檔案不存在時用 st.warning 提示「請先跑 clean.py / train.py」，不要讓網頁直接報錯
+missing = [p for p in ("models/model.joblib", "data/roads.json", "data/stations.csv", "results/metrics.csv")
+           if not (ROOT / p).exists()]
+if missing:
+    st.warning(f"缺少檔案：{'、'.join(missing)}。請先執行 model/train.py 和 collect/fetch_map_data.py。")
+    st.stop()
 
-# 區塊 2：地圖（folium + streamlit_folium）
-#   - 以成大（22.997, 120.219）為中心
-#   - 每個站畫一個圓點，顏色依「預測可借車數」分級（例如 0–2 紅、3–5 黃、6 以上綠）
-#   - 點擊站點顯示：站名、現在車數、30 分鐘後預測車數、總車位
+bike_map = components.declare_component("bike_map", path=str(Path(__file__).parent / "map_component"))
 
-# 區塊 3：選擇站點（st.selectbox）
-#   - 顯示該站近期的實際車數走勢（plotly 折線圖）
-#   - 用 model.predict(最新一筆特徵[FEATURE_COLS]) 算 30 分鐘後的預測
-#     FEATURE_COLS 要和 model/train.py 完全一樣
 
-# 區塊 4：模型表現
-#   - 讀 results/metrics.csv，用表格或長條圖比較各模型 MAE
-#   - 讀 results/predictions.csv，畫 actual vs predicted
+@st.cache_resource(show_spinner="載入模型與路網…")
+def load():
+    stations = live.load_stations()
+    return stations, live.load_model(), Router(stations)
+
+
+@st.cache_data(ttl=60, show_spinner=False)  # 所有使用者共用，最多每分鐘抓一次
+def get_snapshot() -> dict:
+    stations, model, _ = load()
+    return live.snapshot(model, stations)
+
+
+stations, _, router = load()
+snap = get_snapshot()
+table = snap["stations"]
+
+# 地圖上次傳回來的要求：{"id", "from": {lat, lon}, "to": {lat, lon}}
+request = st.session_state.get("map") or {}
+route = None
+if request.get("from") and request.get("to"):
+    route = {"id": request["id"], **router.plan(request["from"], request["to"], table)}
+
+mae = pd.read_csv(ROOT / "results" / "metrics.csv").set_index("model_name")["mae"]
+bike_map(
+    stations=table.rename(columns={"station_id": "id", "station_name": "name"}).round(
+        {"bikes_30": 1, "spaces_30": 1}).to_dict("records"),
+    time=snap["time"], is_live=snap["is_live"], route=route,
+    mae=float(mae["gradient_boosting_history"]), key="map",
+)

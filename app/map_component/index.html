@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成大 YouBike 預報</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<style>
+:root {
+  --ground: #15181b; --panel: #1e2226; --raised: #2a2f34; --line: #3a4046;
+  --text: #f3f1ea; --muted: #a9aeb1;
+  --low: #ff6b5e; --mid: #f5b83d; --good: #4fc487; --off: #747b80;
+  --fast: #5aa9ff; --quiet: #35d6c3; --lesswalk: #c39bff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ground); color: var(--text); overflow: hidden;
+  font: 15px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+[hidden] { display: none !important; }
+#map { position: absolute; inset: 0; }
+#map.picking canvas { cursor: crosshair; }
+
+#shade { position: absolute; inset: 0 auto 0 0; width: 520px; pointer-events: none; background: linear-gradient(90deg, rgba(21,24,27,.92), rgba(21,24,27,.6) 60%, transparent); }
+#panel { position: absolute; top: 16px; left: 16px; width: 372px; max-height: calc(100% - 32px);
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+#panel > * { pointer-events: auto; flex: none; }
+#panel > .scroll { flex: 0 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+h1 { margin: 0 4px; font-size: 26px; font-weight: 900; line-height: 1.2; text-shadow: 0 1px 8px var(--ground); }
+.status { margin: 0 4px 2px; color: var(--muted); font-size: 13px; text-shadow: 0 1px 6px var(--ground); }
+.status.stale { color: var(--mid); }
+.card { background: var(--panel); border-radius: 18px; padding: 14px 16px; }
+
+.trip { padding: 6px 6px 6px 16px; position: relative; }
+.field { display: flex; align-items: center; gap: 10px; }
+.field + .field { border-top: 1px solid var(--line); }
+.stop { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--text); flex: none; }
+.stop.to { background: var(--text); border-radius: 4px; }
+.field input { flex: 1; min-width: 0; height: 46px; background: none; border: 0; font-weight: 700; outline: none; }
+.field input::placeholder { color: var(--muted); font-weight: 400; }
+.field:focus-within .stop { border-color: var(--mid); }
+.field:focus-within .stop.to { background: var(--mid); }
+.icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); flex: none; }
+.icon:hover { background: var(--raised); color: var(--text); }
+.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.results { list-style: none; margin: 0 0 4px -10px; padding: 4px 0 0; border-top: 1px solid var(--line); max-height: 260px; overflow-y: auto; }
+.results button { width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; }
+.results button:hover, .results button:focus-visible { background: var(--raised); }
+.hint { color: var(--muted); font-size: 13px; margin: 0; padding: 8px 0; }
+
+.option { width: 100%; text-align: left; background: var(--panel); border-radius: 18px; padding: 12px 16px; border: 2px solid transparent; flex: none; }
+.option:hover { background: var(--raised); }
+.option[aria-expanded=true] { border-color: var(--c); background: var(--panel); }
+.option .top { display: flex; align-items: baseline; gap: 10px; }
+.option .label { font-size: 18px; font-weight: 900; color: var(--c); }
+.option .total { margin-left: auto; font-size: 22px; font-weight: 900; white-space: nowrap; }
+.option small { font-size: 14px; font-weight: 700; }
+.sub { color: var(--muted); font-size: 13px; }
+.legs { list-style: none; margin: 12px 0 2px; padding: 0; }
+.legs li { position: relative; padding: 0 0 12px 26px; }
+.legs li:last-child { padding-bottom: 0; }
+.legs li::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: -8px; border-left: 4px dotted var(--muted); }
+.legs li.ride::before { border-left: 4px solid var(--c); }
+.legs li:last-child::before { display: none; }
+.legs li.at::after { content: ""; position: absolute; left: 0; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); border: 4px solid var(--text); }
+.legs b { font-weight: 700; }
+.warn { color: var(--mid); }
+
+.station .name { font-size: 20px; font-weight: 900; margin: 0; padding-right: 36px; line-height: 1.3; }
+.station { position: relative; }
+.station .close { position: absolute; top: 8px; right: 8px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+th { font-weight: 400; color: var(--muted); font-size: 13px; text-align: left; padding: 2px 0; }
+td { font-size: 28px; font-weight: 900; line-height: 1.3; }
+tr + tr > * { border-top: 1px solid var(--line); }
+tbody th { font-size: 15px; color: var(--text); }
+.alert { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--raised); color: var(--mid); font-weight: 700; }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.actions button { flex: 1; height: 42px; border-radius: 21px; background: var(--text); color: var(--ground); font-weight: 700; }
+.actions button:hover { background: #fff; }
+
+#view { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.seg { display: flex; background: var(--panel); border-radius: 22px; padding: 4px; }
+.seg button { height: 36px; padding: 0 14px; border-radius: 18px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.seg button[aria-pressed=true] { background: var(--text); color: var(--ground); }
+#legend { position: absolute; right: 16px; bottom: 36px; background: var(--panel); border-radius: 14px; padding: 8px 14px; font-size: 13px; display: flex; gap: 14px; }
+#legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+#fatal { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+.maplibregl-ctrl-attrib { background: rgba(21,24,27,.75) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+
+@media (max-width: 760px) {
+  #panel { top: auto; bottom: 0; left: 0; width: 100%; max-height: 56%; padding: 0 10px 28px; }
+  h1, #legend, #shade, .status:not(.stale) { display: none; }
+  #view { top: 10px; right: 10px; left: 10px; justify-content: center; }
+  .seg button { padding: 0 11px; }
+}
+@media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="shade"></div>
+
+<div id="panel">
+  <h1>成大 YouBike 預報</h1>
+  <p class="status" id="status" role="status">載入中…</p>
+  <div class="card trip">
+    <div class="field"><span class="stop"></span>
+      <input id="from" placeholder="從哪裡出發？" aria-label="起點" autocomplete="off">
+      <button class="icon" id="locate" title="用我的位置當起點" aria-label="用我的位置當起點"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+    <div class="field"><span class="stop to"></span>
+      <input id="to" placeholder="要去哪裡？" aria-label="目的地" autocomplete="off">
+      <button class="icon" id="swap" title="起點和目的地對調" aria-label="起點和目的地對調"><svg viewBox="0 0 24 24"><path d="M8 4v16M8 20l-4-4M8 20l4-4M16 20V4M16 4l-4 4M16 4l4 4"/></svg></button></div>
+    <ul class="results" id="results" hidden></ul>
+    <p class="hint" id="hint">輸入地點，或點地圖上的任一位置。</p>
+  </div>
+  <div class="scroll">
+    <section class="card station" id="station" hidden></section>
+    <div id="routes" style="display:contents"></div>
+  </div>
+</div>
+
+<div id="view">
+  <div class="seg" data-set="what"><button data-v="bikes" aria-pressed="true">可借車</button><button data-v="spaces" aria-pressed="false">可還位</button></div>
+  <div class="seg" data-set="when"><button data-v="now" aria-pressed="true">現在</button><button data-v="30" aria-pressed="false">30 分鐘後</button></div>
+  <div class="seg"><button id="tilt" aria-pressed="true">立體</button></div>
+</div>
+<div id="legend"><span style="--c:var(--low)">0–2</span><span style="--c:var(--mid)">3–5</span><span style="--c:var(--good)">6 以上</span><span style="--c:var(--off)">暫停</span></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const COLORS = { fast: "#5aa9ff", quiet: "#35d6c3", lesswalk: "#c39bff" };
+const FONT = ["Noto Sans Bold"];
+const state = { stations: [], what: "bikes", when: "now", station: null, active: null,
+                points: { from: null, to: null }, request: null, route: null, chosen: 0, waiting: false };
+let places = [], map = null, mapReady = false;
+
+// ---------- 和 Streamlit（Python）溝通 ----------
+const send = (type, data = {}) => parent.postMessage({ isStreamlitMessage: true, type, ...data }, "*");
+const setValue = value => send("streamlit:setComponentValue", { value, dataType: "json" });
+window.addEventListener("message", e => { if (e.data?.type === "streamlit:render") update(e.data.args); });
+
+/** 請 Python 重算：每次都帶新的 id，才分得出回來的是不是這次的結果 */
+function ask() {
+  const { from, to } = state.points;
+  const coord = p => p && { lat: p.lat, lon: p.lon };
+  state.request = Date.now();
+  setValue({ id: state.request, from: coord(from), to: coord(to) });
+}
+
+function update(args) {
+  state.stations = args.stations;
+  const s = $("status");
+  s.textContent = args.is_live ? `${args.time.slice(11)} 更新 · 預測平均誤差 ${args.mae.toFixed(1)} 台`
+                               : `連不上即時資料，顯示的是 ${args.time} 的紀錄`;
+  s.classList.toggle("stale", !args.is_live);
+  if (args.route && args.route.id === state.request) {
+    const fresh = state.waiting;
+    state.route = args.route; state.waiting = false;
+    if (fresh) state.chosen = 0;
+    state.chosen = Math.min(state.chosen, (state.route.options?.length || 1) - 1);
+    renderRoutes(); drawRoutes();
+    if (fresh) fitRoute();
+  }
+  drawStations(); renderStation();
+}
+
+// ---------- 小工具 ----------
+/** 建立元素；文字一律用 textContent，地點名稱不會被當成 HTML */
+function el(tag, props = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v);
+  n.append(...children.filter(c => c != null));
+  return n;
+}
+const meters = m => m >= 1000 ? `${(m / 1000).toFixed(1)} 公里` : `${m} 公尺`;
+const valueOf = s => Math.round(s[state.what + (state.when === "30" ? "_30" : "")]);
+
+// ---------- 起點 / 目的地 ----------
+function setActive(which) {
+  state.active = which;
+  $("map").classList.toggle("picking", !!which);
+}
+function setPoint(which, point) {
+  state.points[which] = point;
+  $(which).value = point ? point.name : "";
+  $("results").hidden = true;
+  const other = which === "from" ? "to" : "from";
+  state.route = null;
+  if (point && !state.points[other]) setActive(other); else setActive(null);
+  const both = state.points.from && state.points.to;
+  $("hint").hidden = !!both;
+  $("hint").textContent = state.active === "to" ? "再選目的地：輸入地點，或點地圖。"
+    : state.active === "from" ? "再選起點：輸入地點，或點地圖。" : "輸入地點，或點地圖上的任一位置。";
+  state.waiting = !!both;
+  if (both) { state.station = null; renderStation(); ask(); }
+  renderRoutes(); drawRoutes();
+}
+function search(which) {
+  const q = $(which).value.trim().toLowerCase().replaceAll("台", "臺");
+  const list = $("results");
+  if (!q) { list.hidden = true; return; }
+  const all = [...state.stations.map(s => ({ name: `${s.name}（YouBike）`, lat: s.lat, lon: s.lon })), ...places];
+  const found = all.map(p => ({ p, at: p.name.toLowerCase().replaceAll("台", "臺").indexOf(q) }))
+    .filter(x => x.at >= 0).sort((a, b) => a.at - b.at || a.p.name.length - b.p.name.length).slice(0, 7);
+  list.replaceChildren(...(found.length
+    ? found.map(({ p }) => el("li", {}, el("button", { type: "button", textContent: p.name, onclick: () => setPoint(which, p) })))
+    : [el("li", { className: "hint", textContent: "找不到這個地點，試試直接點地圖。" })]));
+  list.hidden = false;
+}
+for (const which of ["from", "to"]) {
+  const input = $(which);
+  input.addEventListener("focus", () => { setActive(which); input.select(); });
+  input.addEventListener("input", () => {
+    if (state.points[which]) { state.points[which] = null; state.route = null; state.waiting = false; renderRoutes(); drawRoutes(); }
+    search(which);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") $("results").querySelector("button")?.click();
+    if (e.key === "Escape") { $("results").hidden = true; setActive(null); input.blur(); }
+  });
+}
+$("swap").onclick = () => {
+  const { from, to } = state.points;
+  state.points = { from: null, to: null };
+  setPoint("from", to); setPoint("to", from);
+};
+$("locate").onclick = () => {
+  const fail = () => { $("hint").hidden = false; $("hint").textContent = "無法取得你的位置，請輸入地點或點地圖。"; };
+  if (!navigator.geolocation) return fail();
+  navigator.geolocation.getCurrentPosition(
+    p => setPoint("from", { name: "我的位置", lat: p.coords.latitude, lon: p.coords.longitude }), fail, { timeout: 10000 });
+};
+
+// ---------- 站點卡片 ----------
+function renderStation() {
+  const box = $("station"), s = state.stations.find(x => x.id === state.station);
+  box.hidden = !s;
+  if (!s) return;
+  const close = el("button", { className: "icon close", "aria-label": "關閉", onclick: () => { state.station = null; renderStation(); drawStations(); } });
+  close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const parts = [close, el("h2", { className: "name", textContent: s.name })];
+  if (!s.in_service) {
+    parts.push(el("p", { className: "alert", textContent: "這一站目前暫停營運" }));
+  } else {
+    const row = (name, now, later) => el("tr", {}, el("th", { textContent: name, scope: "row" }),
+      el("td", { textContent: now }), el("td", { textContent: `約 ${Math.round(later)}` }));
+    parts.push(el("table", {},
+      el("thead", {}, el("tr", {}, el("th"), el("th", { textContent: "現在" }), el("th", { textContent: "30 分鐘後" }))),
+      el("tbody", {}, row("可借車", s.bikes, s.bikes_30), row("可還位", s.spaces, s.spaces_30))));
+    if (Math.round(s.bikes_30) <= 2) parts.push(el("p", { className: "alert", textContent: "30 分鐘後可能缺車" }));
+    if (Math.round(s.spaces_30) <= 2) parts.push(el("p", { className: "alert", textContent: "30 分鐘後可能沒有空位還車" }));
+  }
+  const point = { name: s.name, lat: s.lat, lon: s.lon };
+  parts.push(el("div", { className: "actions" },
+    el("button", { textContent: "從這裡出發", onclick: () => setPoint("from", point) }),
+    el("button", { textContent: "去這裡", onclick: () => setPoint("to", point) })));
+  box.replaceChildren(...parts);
+}
+
+// ---------- 路線卡片 ----------
+function renderRoutes() {
+  const box = $("routes"), r = state.route;
+  if (state.waiting) return box.replaceChildren(el("p", { className: "card hint", textContent: "正在找路線…" }));
+  if (!r) return box.replaceChildren();
+  if (r.error) return box.replaceChildren(el("p", { className: "card warn", style: "margin:0", textContent: r.error }));
+  const cards = r.options.map((o, i) => {
+    const open = i === state.chosen;
+    const card = el("button", { className: "option", type: "button", "aria-expanded": String(open),
+      onclick: () => { state.chosen = i; renderRoutes(); drawRoutes(); fitRoute(); } });
+    card.style.setProperty("--c", COLORS[o.key]);
+    card.append(
+      el("div", { className: "top" }, el("span", { className: "label", textContent: o.label }),
+        el("span", { className: "total" }, String(o.total_min), el("small", { textContent: " 分鐘" }))),
+      el("div", { className: "sub", textContent:
+        `騎 ${meters(o.ride.m)} · 走 ${meters(o.walk1.m + o.walk2.m)} · ${o.ride.big_m < 20 ? "不經過大路" : `大路 ${meters(o.ride.big_m)}`}` }));
+    if (open) {
+      const li = (cls, title, sub, warn) => el("li", { className: cls }, el("b", { textContent: title }),
+        sub && el("div", { className: "sub" + (warn ? " warn" : ""), textContent: sub }));
+      card.append(el("ol", { className: "legs" },
+        li("", `走 ${o.walk1.min} 分鐘（${meters(o.walk1.m)}）`),
+        li("at ride", `在「${o.start.name}」借車`, `到的時候估計有 ${o.start.expected} 台車${o.start.expected < 3 ? "，可能缺車" : ""}`, o.start.expected < 3),
+        li("ride", `騎 ${o.ride.min} 分鐘（${meters(o.ride.m)}）`,
+          [o.ride.roads.length && `經過 ${o.ride.roads.join("、")}`, o.ride.push_m >= 20 && `約 ${meters(o.ride.push_m)}人行道要牽車`].filter(Boolean).join("；")),
+        li("at", `在「${o.end.name}」還車`, `到的時候估計有 ${o.end.expected} 個空位${o.end.expected < 3 ? "，可能停不進去" : ""}`, o.end.expected < 3),
+        li("", `走 ${o.walk2.min} 分鐘到目的地（${meters(o.walk2.m)}）`)));
+    }
+    return card;
+  });
+  const walk = r.direct_walk, best = Math.min(...r.options.map(o => o.total_min));
+  cards.push(el("p", { className: "card sub", style: "margin:0", textContent:
+    walk.min <= best ? `直接走路比較快：${walk.min} 分鐘（${meters(walk.m)}）` : `直接走路要 ${walk.min} 分鐘（${meters(walk.m)}）。騎車時間含借還車約 2 分鐘。` }));
+  box.replaceChildren(...cards);
+}
+
+// ---------- 地圖 ----------
+const fc = features => ({ type: "FeatureCollection", features });
+const feature = (type, coordinates, properties = {}) => ({ type: "Feature", properties, geometry: { type, coordinates } });
+
+function drawStations() {
+  if (!mapReady) return;
+  map.getSource("stations").setData(fc(state.stations.map(s => {
+    const v = valueOf(s);
+    return feature("Point", [s.lon, s.lat], { id: s.id, text: s.in_service ? String(v) : "–", selected: s.id === state.station,
+      color: !s.in_service ? "#747b80" : v <= 2 ? "#ff6b5e" : v <= 5 ? "#f5b83d" : "#4fc487" });
+  })));
+}
+function drawRoutes() {
+  if (!mapReady) return;
+  const lines = [], stops = [], options = state.route?.options || [];
+  options.forEach((o, i) => {
+    const on = i === state.chosen, color = COLORS[o.key];
+    lines.push(feature("LineString", o.ride.line, { kind: "ride", on, color }));
+    if (!on) return;
+    lines.push(feature("LineString", o.walk1.line, { kind: "walk", on }), feature("LineString", o.walk2.line, { kind: "walk", on }));
+    stops.push(feature("Point", o.ride.line[0], { label: "借車" }), feature("Point", o.ride.line.at(-1), { label: "還車" }));
+  });
+  for (const [which, label] of [["from", "起點"], ["to", "目的地"]]) {
+    const p = state.points[which];
+    if (p) stops.push(feature("Point", [p.lon, p.lat], { label, end: true }));
+  }
+  map.getSource("routes").setData(fc(lines));
+  map.getSource("stops").setData(fc(stops));
+}
+function fitRoute() {
+  const o = state.route?.options?.[state.chosen];
+  if (!o || !mapReady) return;
+  const b = new maplibregl.LngLatBounds();
+  for (const leg of [o.walk1, o.ride, o.walk2]) leg.line.forEach(c => b.extend(c));
+  const phone = innerWidth <= 760;
+  map.fitBounds(b, { pitch: map.getPitch(), bearing: map.getBearing(), maxZoom: 17,
+    padding: phone ? { top: 80, bottom: innerHeight * .56 + 20, left: 40, right: 40 } : { top: 110, bottom: 80, left: 430, right: 80 } });
+}
+
+function setupMap() {
+  map = new maplibregl.Map({
+    container: "map", style: "https://tiles.openfreemap.org/styles/dark",
+    center: [120.2185, 22.9975], zoom: 15.3, pitch: 55, bearing: -18, maxPitch: 70, minZoom: 12,
+    maxBounds: [[120.15, 22.94], [120.29, 23.055]],
+    localIdeographFontFamily: '"Noto Sans TC","Microsoft JhengHei",sans-serif', attributionControl: { compact: false },
+  });
+  map.on("load", () => {
+    // 底圖微調：地名用中文、草地與水面加一點顏色，大路加亮（騎小路時看得出避開了哪裡）
+    const paint = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
+    paint("background", "background-color", "#181b1e");
+    paint("water", "fill-color", "#1b3140");
+    paint("landuse_park", "fill-color", "#1c2e24"); paint("landcover_wood", "fill-color", "#1c2e24");
+    paint("highway_minor", "line-color", "#32383d"); paint("highway_path", "line-color", "#2a2f34");
+    paint("highway_major_inner", "line-color", "#6b5a35"); paint("highway_major_subtle", "line-color", "#6b5a35");
+    for (const l of map.getStyle().layers) {
+      if (l.type !== "symbol" || !l.layout?.["text-field"] || l["source-layer"] === "transportation") continue;
+      map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"]]);
+      paint(l.id, "text-color", "#b9bdbd"); paint(l.id, "text-halo-color", "#15181b");
+    }
+    map.setLayoutProperty("building", "visibility", "none");
+    map.addLayer({ id: "building-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
+      paint: {
+        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 0, "#343a40", 20, "#454d54", 60, "#66717a"],
+        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
+        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": .88 } });
+    for (const id of ["routes", "stops", "stations"]) map.addSource(id, { type: "geojson", data: fc([]) });
+    const round = { "line-cap": "round", "line-join": "round" };
+    map.addLayer({ id: "route-other", type: "line", source: "routes", layout: round, filter: ["!", ["get", "on"]],
+      paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": .4 } });
+    map.addLayer({ id: "route-case", type: "line", source: "routes", layout: round, filter: ["all", ["get", "on"], ["==", ["get", "kind"], "ride"]],
+      paint: { "line-color": "#15181b", "line-width": 12 } });
+    map.addLayer({ id: "route-ride", type: "line", source: "routes", layout: round, filter: ["all", ["get", "on"], ["==", ["get", "kind"], "ride"]],
+      paint: { "line-color": ["get", "color"], "line-width": 7 } });
+    map.addLayer({ id: "route-walk", type: "line", source: "routes", layout: round, filter: ["==", ["get", "kind"], "walk"],
+      paint: { "line-color": "#f3f1ea", "line-width": 5, "line-dasharray": [.1, 1.8] } });
+    map.addLayer({ id: "station-dot", type: "circle", source: "stations", paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 8, 16, 15], "circle-color": ["get", "color"],
+      "circle-stroke-width": ["case", ["get", "selected"], 4, 2], "circle-stroke-color": ["case", ["get", "selected"], "#ffffff", "#15181b"] } });
+    map.addLayer({ id: "station-text", type: "symbol", source: "stations",
+      layout: { "text-field": ["get", "text"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10, 16, 15], "text-allow-overlap": true, "text-ignore-placement": true },
+      paint: { "text-color": "#15181b" } });
+    map.addLayer({ id: "stop-dot", type: "circle", source: "stops", filter: ["to-boolean", ["get", "end"]],
+      paint: { "circle-radius": 9, "circle-color": "#f3f1ea", "circle-stroke-width": 5, "circle-stroke-color": "#15181b" } });
+    map.addLayer({ id: "stop-text", type: "symbol", source: "stops",
+      layout: { "text-field": ["get", "label"], "text-font": FONT, "text-size": 15, "text-offset": [0, -1.5], "text-anchor": "bottom", "text-allow-overlap": true },
+      paint: { "text-color": "#ffffff", "text-halo-color": "#15181b", "text-halo-width": 2.5 } });
+    mapReady = true;
+    drawStations(); drawRoutes();
+  });
+  map.on("click", e => {
+    const hit = mapReady && map.queryRenderedFeatures(e.point, { layers: ["station-dot"] })[0];
+    const s = hit && state.stations.find(x => x.id === hit.properties.id);
+    if (state.active) return setPoint(state.active, s ? { name: s.name, lat: s.lat, lon: s.lon }
+      : { name: "地圖上的位置", lat: e.lngLat.lat, lon: e.lngLat.lng });
+    if (s) { state.station = s.id; renderStation(); drawStations(); $("station").scrollIntoView({ block: "nearest" }); }
+    else if (!state.points.from) setPoint("from", { name: "地圖上的位置", lat: e.lngLat.lat, lon: e.lngLat.lng });
+  });
+  map.on("mousemove", e => {
+    if (mapReady && !state.active) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["station-dot"] }).length ? "pointer" : "";
+  });
+}
+
+// ---------- 檢視切換 ----------
+document.querySelectorAll("[data-set]").forEach(seg => seg.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  state[seg.dataset.set] = b.dataset.v;
+  seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  drawStations();
+}));
+$("tilt").onclick = () => {
+  if (!map) return;
+  const on = $("tilt").getAttribute("aria-pressed") !== "true";
+  $("tilt").setAttribute("aria-pressed", String(on));
+  map.easeTo({ pitch: on ? 55 : 0, bearing: on ? -18 : 0 });
+};
+
+// ---------- 啟動 ----------
+fetch("places.json").then(r => r.json()).then(p => { places = p; }).catch(() => {});
+if (window.maplibregl) setupMap();
+else document.body.append(el("div", { id: "fatal", textContent: "地圖載入失敗，請檢查網路後重新整理。" }));
+send("streamlit:componentReady", { apiVersion: 1 });
+setInterval(() => { if (!document.hidden && !state.waiting) ask(); }, 60000);  // 每分鐘更新車數
+</script>
+</body>
+</html>

@@ -19,8 +19,10 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from bike_model import INPUT_COLS, BikeModel
 
@@ -32,7 +34,7 @@ PREDICTIONS_CSV = ROOT / "results" / "predictions.csv"
 
 TEST_START = pd.Timestamp("2026-12-16")  # 這天以後是測試集；選模型、調參數只用這天以前的資料
 TARGET_COL = "bikes_after_30min"
-# 對照組（線性迴歸、隨機森林）只用這 9 個基本特徵
+# 對照組（線性迴歸、Ridge、隨機森林）只用這 9 個基本特徵
 BASIC_COLS = INPUT_COLS[2:]
 
 
@@ -49,6 +51,7 @@ def main() -> None:
     predictions = {"baseline": test["bikes_now"].to_numpy()}  # 直接猜「和現在一樣」
     for name, model in {
         "linear_regression": LinearRegression(),
+        "ridge": make_pipeline(StandardScaler(), Ridge(alpha=1.0)),  # 各欄位單位不同，要先標準化
         "random_forest": RandomForestRegressor(n_estimators=100, min_samples_leaf=10, random_state=0, n_jobs=-1),
     }.items():
         model.fit(train[BASIC_COLS], y_train)

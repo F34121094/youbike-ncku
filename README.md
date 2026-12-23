@@ -65,6 +65,7 @@ youbike-ncku/
 ├── app/app.py                 ← 步驟 4：網站（routing.py 路線規劃、live.py 即時資料與預測、map_component/ 地圖畫面）
 ├── docs/user-guide.md         ← 網站使用說明書（圖片在 docs/images/，舊版的在 v1/、v2/）
 ├── docs/design-history.md     ← 網站的改版歷程（每一版的畫面）
+├── report/make_charts.py      ← 產生報告用的圖表（存在 report/charts/）
 ├── tools/check_data.py        ← 檢查收集到的資料、估算 TDX 點數
 ├── tools/make_fake_data.py    ← 產生假資料（開發用）
 ├── models/                    ← 訓練好的模型 model.joblib（train.py 產生）

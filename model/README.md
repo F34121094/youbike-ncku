@@ -26,6 +26,7 @@ station_id, time, bikes_now, bikes_15min_ago, bikes_30min_ago, hour, weekday, is
 |---|---|
 | baseline（猜和現在一樣） | 1.629 |
 | linear_regression（9 個基本特徵） | 1.801 |
+| ridge（9 個基本特徵，alpha=1） | 1.801 |
 | random_forest（9 個基本特徵） | 1.749 |
 | **gradient_boosting_history** | **1.442** |
 
@@ -39,6 +40,7 @@ station_id, time, bikes_now, bikes_15min_ago, bikes_30min_ago, hour, weekday, is
 model_name,mae
 baseline,1.6292
 linear_regression,1.801
+ridge,1.801
 random_forest,1.7488
 gradient_boosting_history,1.4419
 ```

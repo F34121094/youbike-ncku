@@ -1,0 +1,4 @@
+# 深色底，載入時才不會先閃一下白畫面
+[theme]
+base = "dark"
+backgroundColor = "#15181b"

@@ -17,12 +17,8 @@ app.py — 成大周圍 YouBike 地圖：即時車數、30 分鐘後預測、路
 
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
-
-import live
-from routing import Router
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,17 +40,37 @@ if missing:
 bike_map = components.declare_component("bike_map", path=str(Path(__file__).parent / "map_component"))
 
 
-@st.cache_resource(show_spinner="載入模型與路網…")
+@st.cache_resource(show_spinner=False)
 def load():
+    # 這些套件載入要好幾秒，等載入畫面出現後才 import
+    import live
+    from routing import Router
     stations = live.load_stations()
     return stations, live.load_model(), Router(stations)
 
 
 @st.cache_data(ttl=60, show_spinner=False)  # 所有使用者共用，最多每分鐘抓一次
 def get_snapshot() -> dict:
+    import live
     stations, model, _ = load()
     return live.snapshot(model, stations)
 
+
+@st.cache_data(show_spinner=False)
+def load_mae() -> float:
+    import pandas as pd
+    metrics = pd.read_csv(ROOT / "results" / "metrics.csv").set_index("model_name")
+    return float(metrics.loc["gradient_boosting_history", "mae"])
+
+
+# 剛打開網頁時，先送出地圖元件（它會顯示載入畫面，並同時開始載入底圖），
+# 再載入模型、路網、即時車數，好了之後重跑一次把資料傳過去
+if "ready" not in st.session_state:
+    bike_map(loading=True, key="map")
+    load()
+    get_snapshot()
+    st.session_state["ready"] = True
+    st.rerun()
 
 stations, _, router = load()
 snap = get_snapshot()
@@ -66,10 +82,9 @@ route = None
 if request.get("from") and request.get("to"):
     route = {"id": request["id"], **router.plan(request["from"], request["to"], table)}
 
-mae = pd.read_csv(ROOT / "results" / "metrics.csv").set_index("model_name")["mae"]
 bike_map(
     stations=table.rename(columns={"station_id": "id", "station_name": "name"}).round(
         {"bikes_30": 1, "spaces_30": 1}).to_dict("records"),
     time=snap["time"], is_live=snap["is_live"], route=route,
-    mae=float(mae["gradient_boosting_history"]), key="map",
+    mae=load_mae(), key="map",
 )

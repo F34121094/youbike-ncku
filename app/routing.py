@@ -172,6 +172,10 @@ class Router:
             seen[(i, j, tuple(path))] = options[-1]
         if not options:
             return {"error": "找不到合適的路線：目的地附近可能沒有空位可以還車。"}
+        # 「最快」會避開快沒車或快沒位的站，所以可能比別條慢，這時就不能叫最快
+        first = options[0]
+        if first["key"] == "fast" and first["total_min"] > min(o["total_min"] for o in options):
+            first["label"] = first["label"].replace("最快", "較有把握")
         return {"options": options, "direct_walk": {"min": self._minutes(direct), "m": round(direct * WALK_SPEED)}}
 
     @staticmethod

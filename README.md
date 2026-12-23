@@ -30,8 +30,10 @@ youbike-ncku/
 │   ├── stations.csv           ← 站點資訊（collect.py 第一次執行時產生）
 │   ├── raw/youbike_raw.csv    ← 原始可借車數，每 15 分鐘累積一批（collect.py 產生，後續步驟都用這份）
 │   ├── raw/youbike_official_raw.csv ← YouBike 官方資料，同一時間另外記一份，用來核對 TDX（collect.py 產生）
+│   ├── raw/weather.csv        ← 每小時氣溫與雨量（fetch_weather.py 產生）
 │   └── processed/features.csv ← 整理好的特徵表（clean.py 產生）
 ├── collect/collect.py         ← 步驟 1：抓資料
+├── collect/fetch_weather.py   ← 步驟 2 之前：抓天氣（Open-Meteo，免金鑰、不花 TDX 點數）
 ├── process/clean.py           ← 步驟 2：整理資料
 ├── model/train.py             ← 步驟 3：訓練模型
 ├── app/app.py                 ← 步驟 4：網站
@@ -82,6 +84,14 @@ youbike-ncku/
 | available_bikes | 整數 | 可借車數（官方欄位 `available_spaces`） | 7 |
 | available_spaces | 整數 | 可還空位數（官方欄位 `empty_spaces`） | 23 |
 | source_update_time | 時間 | 官方資料本身的更新時間（官方欄位 `updated_at`） | 2025-01-06 08:04:40 |
+
+### `data/raw/weather.csv`（由 `collect/fetch_weather.py` 產生）
+
+| 欄位 | 型態 | 說明 | 範例 |
+|---|---|---|---|
+| time | 時間 | 台灣時間整點 | 2026-12-01 10:00:00 |
+| temperature | 小數 | 該整點氣溫（攝氏） | 22.4 |
+| precipitation | 小數 | 前一小時累積雨量（mm） | 0.3 |
 
 ### `data/processed/features.csv`（由 `process/clean.py` 產生）
 
@@ -186,6 +196,7 @@ python tools/check_data.py       # 檢查資料筆數、缺漏時段、累計用
 
 ```bash
 python tools/make_fake_data.py   # 上一步還沒做完時，產生你需要的假資料（會問你負責哪一步）
+python collect/fetch_weather.py  # 抓天氣 → data/raw/weather.csv（youbike_raw.csv 有新資料時要重跑）
 python process/clean.py          # 整理資料 → data/processed/features.csv
 python model/train.py            # 訓練模型 → models/、results/
 streamlit run app/app.py         # 開啟網站（瀏覽器會自動打開）

@@ -17,6 +17,7 @@ from fetch_weather import fetch_weather  # noqa: E402
 
 OFFICIAL_URL = "https://apis.youbike.com.tw/json/station-yb2.json"  # 免金鑰、不花 TDX 點數
 RAIN_MM = 0.1  # 和 process/clean.py 一樣
+_last_live = None  # 上一次成功抓到的即時資料 (車數, 時間)，網站重新啟動就會清空
 
 
 def load_model():
@@ -48,8 +49,14 @@ def fetch_official() -> pd.DataFrame:
     ])
 
 
+def backup() -> tuple[pd.DataFrame, pd.Timestamp]:
+    """官方 API 連不上時，從「上次成功的即時資料」和「收集資料的最後一批」選比較新的。"""
+    collected = last_collected()
+    return _last_live if _last_live and _last_live[1] > collected[1] else collected
+
+
 def last_collected() -> tuple[pd.DataFrame, pd.Timestamp]:
-    """官方 API 連不上時的備援：收集資料裡最後一批（不是即時的，網頁會標示時間）。"""
+    """收集資料裡最後一批（不是即時的，網頁會標示時間）。"""
     raw = pd.read_csv(ROOT / "data" / "raw" / "youbike_raw.csv", parse_dates=["fetch_time"])
     time = raw["fetch_time"].max()
     raw = raw[raw["fetch_time"] == time].rename(columns={"available_bikes": "bikes", "available_spaces": "spaces"})
@@ -80,11 +87,13 @@ def predict(model, live: pd.DataFrame, time: pd.Timestamp, temperature: float, i
 
 def snapshot(model, stations: pd.DataFrame) -> dict:
     """目前所有站的狀態與預測。"""
+    global _last_live
     time, is_live = now_taipei(), True
     try:
         status = fetch_official()
+        _last_live = status, time
     except (requests.RequestException, ValueError, KeyError):
-        status, time = last_collected()
+        status, time = backup()
         is_live = False
     try:
         temperature, is_rain = current_weather(time)

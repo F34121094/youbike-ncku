@@ -12366,3 +12366,6 @@
 2026-12-24 01:45:42 [INFO] API name=Availability status=200 bytes=12095 attempt=1
 2026-12-24 01:45:42 [INFO] OFFICIAL fetch_time=2026-12-24 01:45:40 rows=61 official_update=2026-12-24 01:44:36
 2026-12-24 01:45:42 [INFO] OK fetch_time=2026-12-24 01:45:40 stations=61 rows=61 source=tdx update=2026-12-24T01:45:32+08:00
+2026-12-24 02:01:00 [INFO] API name=Availability status=200 bytes=12095 attempt=1
+2026-12-24 02:01:01 [INFO] OFFICIAL fetch_time=2026-12-24 02:00:58 rows=61 official_update=2026-12-24 01:59:35
+2026-12-24 02:01:01 [INFO] OK fetch_time=2026-12-24 02:00:58 stations=61 rows=61 source=tdx update=2026-12-24T02:00:32+08:00

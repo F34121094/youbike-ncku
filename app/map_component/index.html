@@ -499,7 +499,7 @@ function fitRoute() {
   if (!o || !mapReady) return;
   const b = new maplibregl.LngLatBounds();
   for (const leg of [o.walk1, o.ride, o.walk2]) leg.line.forEach(c => b.extend(c));
-  const top = $("trip").getBoundingClientRect().bottom + 45, bottom = $("sheet").offsetHeight + 25;
+  const top = $("trip").getBoundingClientRect().bottom + 45, bottom = $("sheet").offsetHeight + 55;  // 留位置給標示的文字
   map.fitBounds(b, { pitch: map.getPitch(), bearing: map.getBearing(), maxZoom: 17,
     padding: phone.matches ? { top, bottom, left: 35, right: 35 } : { top: 110, bottom: 80, left: 430, right: 80 } });
 }

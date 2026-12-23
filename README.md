@@ -18,15 +18,18 @@
 每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
 上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
 
-## 網站初版
+## 網站（版本 1.1）
 
 ![網站首頁：立體地圖與所有站點](docs/images/01-overview.png)
 
 - **立體地圖**：成大周圍 61 站現在與 30 分鐘後的可借車數、可還空位。
 - **路線規劃**：走到哪站借車、騎多久、停在哪站、離目的地多遠。
 - **騎小路**：盡量避開大路的騎車路線。
+- **手機也能用**：版面會自動換成適合手機的樣子。
 
 ![騎小路路線](docs/images/06-route-quiet.png)
+
+<img src="docs/images/phone_lobby.PNG" width="240" alt="手機首頁"> <img src="docs/images/phone_little_road.PNG" width="240" alt="手機上的騎小路路線">
 
 👉 操作方式見 **[使用說明書](docs/user-guide.md)**
 

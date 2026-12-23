@@ -1,6 +1,7 @@
 """live.py — 抓即時車數與天氣，並用模型預測 30 分鐘後的車數（給 app.py 用）"""
 
 import sys
+import time as clock
 from pathlib import Path
 
 import joblib
@@ -34,7 +35,11 @@ def now_taipei() -> pd.Timestamp:
 
 def fetch_official() -> pd.DataFrame:
     """YouBike 官方即時資料。官方的 available_spaces 是「可借車數」、empty_spaces 是「可還空位」。"""
-    resp = requests.get(OFFICIAL_URL, timeout=30)
+    try:
+        resp = requests.get(OFFICIAL_URL, timeout=20)
+    except (requests.ConnectionError, requests.Timeout):  # 官方偶爾會切斷連線，隔 1 秒再試一次就好
+        clock.sleep(1)
+        resp = requests.get(OFFICIAL_URL, timeout=20)
     resp.raise_for_status()
     return pd.DataFrame([
         {"station_id": "TNN" + s["station_no"], "bikes": s["available_spaces"],

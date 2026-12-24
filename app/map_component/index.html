@@ -33,6 +33,8 @@ try {
     if (!meta) { meta = top.createElement("meta"); meta.name = name; top.head.append(meta); }
     meta.content = content;
   };
+  // Streamlit 的 manifest 寫死白色底，iPhone 加入主畫面時會讀它，拿掉才會用下面的設定
+  top.querySelectorAll('link[rel="manifest"]').forEach(link => link.remove());
   setMeta("apple-mobile-web-app-capable", "yes");
   setMeta("apple-mobile-web-app-status-bar-style", "black-translucent");
   setMeta("theme-color", color);  // 不能滿版的時候，狀態列至少是深色，不是白色

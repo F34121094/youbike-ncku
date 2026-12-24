@@ -14,6 +14,15 @@ const theme = {
   set name(v) { document.documentElement.dataset.theme = v; },
 };
 theme.name = theme.saved() || (theme.system.matches ? "dark" : "light");
+
+/* 手機「加入主畫面」的圖示和名稱：外層網頁寫的是 Streamlit 的，換成我們的 */
+try {
+  const head = window.top.document.head;
+  head.querySelectorAll('link[rel="apple-touch-icon"]').forEach(link => link.remove());
+  head.insertAdjacentHTML("beforeend",
+    '<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/F34121094/youbike-ncku/main/app/touch_icon.png">' +
+    '<meta name="apple-mobile-web-app-title" content="有 bike">');
+} catch { /* 改不到外層就維持原本的圖示 */ }
 </script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700;800&family=Noto+Sans+TC:wght@400;700;900&display=swap" media="print" onload="this.media='all'">

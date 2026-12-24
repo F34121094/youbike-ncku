@@ -23,6 +23,17 @@ try {
     '<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/F34121094/youbike-ncku/main/app/touch_icon.png?v=3">' +
     '<meta name="apple-mobile-web-app-title" content="有 bike">');
 } catch { /* 改不到外層就維持原本的圖示 */ }
+
+/* 手機最上面狀態列（時間、電量）的底色：Streamlit 外層網頁寫死白色，改成和載入畫面、指示牌一樣的深色 */
+try {
+  const top = window.top.document, color = "#15181b";
+  let meta = top.querySelector('meta[name="theme-color"]');
+  if (!meta) { meta = top.createElement("meta"); meta.name = "theme-color"; top.head.append(meta); }
+  meta.content = color;
+  top.documentElement.style.backgroundColor = top.body.style.backgroundColor = color;
+  // 從主畫面打開時，iPhone 會把狀態列下緣模糊掉，版面要往下讓一點
+  if (window.top.navigator.standalone) document.documentElement.dataset.standalone = "";
+} catch { /* 改不到外層就維持原本的顏色 */ }
 </script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700;800&family=Noto+Sans+TC:wght@400;700;900&display=swap" media="print" onload="this.media='all'">
@@ -278,6 +289,7 @@ tbody th { font-size: 15px; color: var(--text); }
 @media (max-width: 760px) {
   #legend { display: none; }
   #panel { top: 0; left: 0; width: 100%; max-height: none; padding: 8px 10px 0; gap: 8px; }
+  [data-standalone] #panel { padding-top: 20px; }
   .brand { align-self: stretch; gap: 10px; }
   #panel > .brand { pointer-events: none; }  /* 空白處仍然可以拖地圖 */
   .logo { font-size: 23px; }

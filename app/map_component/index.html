@@ -20,7 +20,7 @@ try {
   const head = window.top.document.head;
   head.querySelectorAll('link[rel="apple-touch-icon"]').forEach(link => link.remove());
   head.insertAdjacentHTML("beforeend",
-    '<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/F34121094/youbike-ncku/main/app/touch_icon.png">' +
+    '<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/F34121094/youbike-ncku/main/app/touch_icon.png?v=2">' +
     '<meta name="apple-mobile-web-app-title" content="有 bike">');
 } catch { /* 改不到外層就維持原本的圖示 */ }
 </script>

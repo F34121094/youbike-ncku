@@ -182,6 +182,11 @@ git push
 
 > ⚠️ 本機排程和 GitHub Actions 只能選一個開。
 
+注意事項：
+- 開啟後資料會由 GitHub 直接 commit（訊息 `data: update`，沒有新資料就不 commit），開始工作前請先 `git pull`，避免衝突。
+  （`youbike_raw.csv` 和 `collect.log` 在 `.gitattributes` 設了 `merge=union`，兩邊都只是新增資料時會自動合併。）
+- public repo 的 Actions 免費；private repo 每月有免費分鐘數上限（GitHub Free 約 2,000 分鐘）。每 15 分鐘跑一次，一個月約 2,900 分鐘，**private repo 會超過額度**，請改成 public 或改用本機排程。
+
 ### 疑難排解紀錄：排程幾乎沒有觸發（2026-11-24）
 
 **狀況**

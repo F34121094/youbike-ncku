@@ -15,7 +15,7 @@
 | 3. 訓練模型 | `model/train.py` | 用特徵預測 30 分鐘後的可借車數，比較幾個模型的誤差 |
 | 4. 做網站 | `app/app.py` | 用 Streamlit 做網頁：立體地圖、每站即時車數與預測、借車路線規劃（含騎小路） |
 
-每一步只透過「檔案」交接，所以只要大家遵守下面的**檔案格式約定**，就可以同時各做各的。
+每一步只透過「檔案」交接，所以只要大家遵守[**檔案格式約定**](data/README.md#檔案格式約定欄位名稱不可更動)，就可以同時各做各的。
 上一步還沒做完時，可以先用 `tools/make_fake_data.py` 產生「上一步的輸出」的假資料來開發（執行時會問你負責哪一步）。
 
 ## 網站「有 bike」（版本 3.2）
@@ -77,89 +77,6 @@ youbike-ncku/
 
 每個資料夾裡都有一份 `README.md`，寫著該資料夾的輸入、輸出和檢查方式。
 
-## 檔案格式約定（欄位名稱不可更動！）
-
-> 欄位名稱、大小寫、順序都要和下表一模一樣，否則下一位組員的程式會讀不到。
-> 想改欄位，請先在群組討論，並同時更新這份 README 和各資料夾的 README。
-
-### `data/stations.csv`（由 `collect/collect.py` 產生）
-
-| 欄位 | 型態 | 說明 | 範例 |
-|---|---|---|---|
-| station_id | 文字 | 站點代碼（TDX 的 StationUID） | TNN501201001 |
-| station_name | 文字 | 站名 | 成功大學光復校區 |
-| lat | 小數 | 緯度 | 22.997 |
-| lon | 小數 | 經度 | 120.219 |
-| capacity | 整數 | 總車位數 | 30 |
-
-### `data/raw/youbike_raw.csv`（由 `collect/collect.py` 每次 append）
-
-| 欄位 | 型態 | 說明 | 範例 |
-|---|---|---|---|
-| fetch_time | 時間 | 抓取時間（台灣時間，`YYYY-MM-DD HH:MM:SS`） | 2025-01-06 08:05:12 |
-| station_id | 文字 | 站點代碼，對應 stations.csv | TNN501201001 |
-| available_bikes | 整數 | 可借車數 | 7 |
-| available_spaces | 整數 | 可還空位數 | 23 |
-
-- 資料來源：優先用 TDX；TDX 失敗或回傳空資料時，改用 YouBike 官方資料補上（每一批用哪個來源，記在 `logs/collect.log` 的 `source=`）。
-
-### `data/raw/youbike_official_raw.csv`（由 `collect/collect.py` 每次 append，核對用）
-
-每次執行都會另外抓 [YouBike 官方公開資料](https://apis.youbike.com.tw/json/station-yb2.json)，和 `youbike_raw.csv` 用**同一個 `fetch_time`**，所以可以用 `fetch_time + station_id` 把兩份資料對起來比較。
-
-| 欄位 | 型態 | 說明 | 範例 |
-|---|---|---|---|
-| fetch_time | 時間 | 抓取時間，和 youbike_raw.csv 同一批相同 | 2025-01-06 08:05:12 |
-| station_id | 文字 | 站點代碼，對應 stations.csv | TNN501201001 |
-| available_bikes | 整數 | 可借車數（官方欄位 `available_spaces`） | 7 |
-| available_spaces | 整數 | 可還空位數（官方欄位 `empty_spaces`） | 23 |
-| source_update_time | 時間 | 官方資料本身的更新時間（官方欄位 `updated_at`） | 2025-01-06 08:04:40 |
-
-### `data/raw/weather.csv`（由 `collect/fetch_weather.py` 產生）
-
-| 欄位 | 型態 | 說明 | 範例 |
-|---|---|---|---|
-| time | 時間 | 台灣時間整點 | 2026-12-01 10:00:00 |
-| temperature | 小數 | 該整點氣溫（攝氏） | 22.4 |
-| precipitation | 小數 | 前一小時累積雨量（mm） | 0.3 |
-
-### `data/processed/features.csv`（由 `process/clean.py` 產生）
-
-| 欄位 | 型態 | 說明 |
-|---|---|---|
-| station_id | 文字 | 站點代碼 |
-| time | 時間 | 對齊到 15 分鐘整點的時間（`YYYY-MM-DD HH:MM:SS`，例如 10:15:42 → 10:15:00） |
-| bikes_now | 整數 | 現在的可借車數 |
-| bikes_15min_ago | 整數 | 15 分鐘前的可借車數 |
-| bikes_30min_ago | 整數 | 30 分鐘前的可借車數 |
-| hour | 整數 | 幾點（0–23） |
-| weekday | 整數 | 星期幾（0=星期一 … 6=星期日） |
-| is_weekend | 整數 | 週末為 1，平日為 0 |
-| temperature | 小數 | 氣溫（攝氏） |
-| is_rain | 整數 | 有下雨為 1，沒有為 0 |
-| capacity | 整數 | 總車位數 |
-| bikes_after_30min | 整數 | **30 分鐘後的可借車數（預測目標／答案）** |
-
-### `results/predictions.csv`（由 `model/train.py` 產生）
-
-| 欄位 | 型態 | 說明 |
-|---|---|---|
-| station_id | 文字 | 站點代碼 |
-| time | 時間 | 做預測的時間點 |
-| actual | 整數 | 30 分鐘後實際的車數 |
-| predicted | 小數 | 模型預測的車數 |
-
-### `results/metrics.csv`（由 `model/train.py` 產生）
-
-| 欄位 | 型態 | 說明 |
-|---|---|---|
-| model_name | 文字 | 模型名稱，例如 baseline、linear_regression、random_forest |
-| mae | 小數 | 平均絕對誤差（平均差幾台車，越小越好） |
-
-### `models/model.joblib`（由 `model/train.py` 產生）
-
-用 `joblib.dump()` 存下的 `BikeModel`（`model/bike_model.py`），`app/app.py` 用 `joblib.load()` 讀取。
-
 ## 本機執行方式
 
 以下指令都在「專案根目錄」（有 `README.md` 的那層）執行。
@@ -220,7 +137,7 @@ python tools/check_data.py       # 檢查資料筆數、缺漏時段、累計用
 
 這支程式「跑一次就抓一次」。要每 15 分鐘自動抓，有兩種方式（**只能選一種**）：
 - **本機排程**（Windows 工作排程器／Mac、Linux cron）：需要一台常開、不睡眠的電腦，時間最準。一步一步的設定方式見 [`collect/README.md`](collect/README.md#本機排程讓電腦每-15-分鐘自動執行一次)。
-- **GitHub Actions**：不用開電腦，但排程常延遲，見下一節。
+- **GitHub Actions**：不用開電腦，但排程常延遲。設定方式見 [`collect/README.md`](collect/README.md#github-actions-排程備案)。
 
 ### 6. 其他步驟
 
@@ -233,22 +150,3 @@ streamlit run app/app.py         # 開啟網站（瀏覽器會自動打開）
 ```
 
 > ⚠️ 假資料（時間在 2025 年）請不要 commit 上傳。還原方式見 [`tools/README.md`](tools/README.md#make_fake_datapy--依負責的步驟產生假資料)。
-
-## 如何用 GitHub Actions 自動抓資料（不需要常開電腦）
-
-GitHub 可以幫我們每 15 分鐘（每小時的 7、22、37、52 分）在雲端跑一次 `collect.py`，再把新資料和 log 自動 commit 回 repo（commit 訊息 `data: update`，沒有新資料就不 commit）。
-缺點是**排程常會延遲或被跳過**；用 `python tools/check_data.py` 看缺漏時段，太嚴重就改用本機排程。設定檔是 `.github/workflows/collect.yml`。
-
-1. **新增金鑰**：到 GitHub repo 頁面 → `Settings` → `Secrets and variables` → `Actions` → `Secrets` 分頁 → `New repository secret`，新增兩個：
-   - `TDX_CLIENT_ID`：你的 Client Id
-   - `TDX_CLIENT_SECRET`：你的 Client Secret
-2. **手動測試一次**：到 `Actions` 分頁 → 左邊選 `collect-youbike` → `Run workflow`。跑完（綠色勾勾）後，repo 裡應該會多一個 `data: update` 的 commit。
-3. **開啟自動排程**：同一個 `Secrets and variables` → `Actions` 頁面，切到 `Variables` 分頁 → `New repository variable`，名稱 `ENABLE_ACTIONS_COLLECT`、值 `true`。
-4. **停用**：把 `ENABLE_ACTIONS_COLLECT` 改成 `false`。
-
-注意事項：
-- 開啟 Actions 後，資料會由 GitHub 直接 commit，組員開始工作前請先 `git pull`，避免衝突。
-  （`youbike_raw.csv` 和 `collect.log` 在 `.gitattributes` 設了 `merge=union`，兩邊都只是新增資料時會自動合併。）
-- 不要同時開「本機排程」和「GitHub Actions」，否則會重複抓、浪費 TDX 點數。
-- 資料中斷事件與處理紀錄（例如 2026-11-25 TDX 回傳空資料）見 [`collect/README.md` 的疑難排解紀錄](collect/README.md#疑難排解紀錄tdx-回傳空資料2026-11-25)。
-- public repo 的 Actions 免費；private repo 每月有免費分鐘數上限（GitHub Free 約 2,000 分鐘）。每 15 分鐘跑一次，每次至少算 1 分鐘，一個月約 2,900 分鐘，**private repo 會超過額度**，這種情況請把 repo 改成 public 或改用本機排程。

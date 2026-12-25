@@ -23,44 +23,6 @@ try {
     '<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/F34121094/youbike-ncku/main/app/touch_icon.png?v=3">' +
     '<meta name="apple-mobile-web-app-title" content="有 bike">');
 } catch { /* 改不到外層就維持原本的圖示 */ }
-
-/* 從主畫面打開時用滿版：地圖一路畫到狀態列（時間、電量）後面。
-   這些設定要寫在最外層網頁才有用，Streamlit 沒有寫，所以從這裡補上 */
-try {
-  const top = window.top.document, color = "#15181b";
-  const setMeta = (name, content) => {
-    let meta = top.querySelector(`meta[name="${name}"]`);
-    if (!meta) { meta = top.createElement("meta"); meta.name = name; top.head.append(meta); }
-    meta.content = content;
-  };
-  // Streamlit 的 manifest 寫死白色底，iPhone 加入主畫面時會讀它，拿掉才會用下面的設定
-  top.querySelectorAll('link[rel="manifest"]').forEach(link => link.remove());
-  setMeta("apple-mobile-web-app-capable", "yes");
-  setMeta("apple-mobile-web-app-status-bar-style", "black-translucent");
-  setMeta("theme-color", color);  // 不能滿版的時候，狀態列至少是深色，不是白色
-  top.documentElement.style.backgroundColor = top.body.style.backgroundColor = color;
-
-  if (window.top.navigator.standalone) {
-    const root = document.documentElement;
-    root.dataset.standalone = "";
-    setMeta("viewport", "width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=no, viewport-fit=cover");
-    // Streamlit 外層的高度用 svh，可能不含狀態列，改用整個螢幕的高度
-    for (let el = window.parent.frameElement; el && el !== top.body; el = el.parentElement) el.style.minHeight = "100vh";
-    // 狀態列和底部橫條的高度只有最外層讀得到：放一個看不見的方塊去量，再傳給這裡的版面
-    top.getElementById("safe-area")?.remove();
-    const probe = top.createElement("div");
-    probe.id = "safe-area";
-    probe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;" +
-      "height:env(safe-area-inset-top,0px);width:env(safe-area-inset-bottom,0px)";
-    top.body.append(probe);
-    const measure = () => {
-      root.style.setProperty("--safe-top", probe.offsetHeight + "px");
-      root.style.setProperty("--safe-bottom", probe.offsetWidth + "px");
-    };
-    measure();
-    new ResizeObserver(measure).observe(probe);
-  }
-} catch { /* 改不到外層就維持原本的樣子 */ }
 </script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700;800&family=Noto+Sans+TC:wght@400;700;900&display=swap" media="print" onload="this.media='all'">
@@ -316,11 +278,6 @@ tbody th { font-size: 15px; color: var(--text); }
 @media (max-width: 760px) {
   #legend { display: none; }
   #panel { top: 0; left: 0; width: 100%; max-height: none; padding: 8px 10px 0; gap: 8px; }
-  /* 滿版時讓開狀態列；上緣加一層漸層，白色的時間和電量在淺色地圖上才看得清楚 */
-  [data-standalone] #panel { isolation: isolate; padding-top: max(20px, calc(var(--safe-top, 0px) + 8px)); }
-  [data-standalone] #panel::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: calc(var(--safe-top, 0px) * 1.3);
-    background: linear-gradient(rgba(21,24,27,.75), rgba(21,24,27,.55) 60%, transparent); pointer-events: none; }
-  [data-standalone] #guide { max-height: min(86dvh, calc(100dvh - 2 * var(--safe-top, 0px) - 16px)); }
   .brand { align-self: stretch; gap: 10px; }
   #panel > .brand { pointer-events: none; }  /* 空白處仍然可以拖地圖 */
   .logo { font-size: 23px; }
@@ -335,9 +292,9 @@ tbody th { font-size: 15px; color: var(--text); }
   .seg button { padding: 5px 11px 0; font-size: 14px; }
   .has-route #view, .has-route .status:not(.stale) { display: none; }
 
-  #panel > .scroll { position: fixed; left: 0; right: 0; bottom: 0; max-height: 48dvh; gap: 8px; padding: 0 10px calc(12px + var(--safe-bottom, 0px));
+  #panel > .scroll { position: fixed; left: 0; right: 0; bottom: 0; max-height: 48dvh; gap: 8px; padding: 0 10px 12px;
     background: var(--tray); box-shadow: 0 -2px 12px rgba(0,0,0,.25); overscroll-behavior: contain; }
-  #panel > .scroll.collapsed { max-height: calc(118px + var(--safe-bottom, 0px)); overflow: hidden; }
+  #panel > .scroll.collapsed { max-height: 118px; overflow: hidden; }
   #panel > .scroll.empty { display: none; }
   #grab { display: block; position: sticky; top: 0; z-index: 2; flex: none; width: 100%; height: 28px;
     background: var(--tray); touch-action: none; }

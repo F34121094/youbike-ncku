@@ -12,6 +12,7 @@
 - [用 Google 地圖導航](#用-google-地圖導航)
 - [騎小路](#騎小路)
 - [用手機看](#用手機看)
+- [加到 iPhone 主畫面](#加到-iphone-主畫面)
 - [常見問題](#常見問題)
 - [你的位置](#你的位置)
 - [使用前要知道的限制](#使用前要知道的限制)
@@ -246,6 +247,26 @@ Mac / Linux：
 3. 在手機瀏覽器輸入終端機顯示的 `Network URL`，例如 `http://172.20.10.3:8501`。開頭是 `http`，不是 `https`。
 
 這種方式下「用我的位置」不能用，因為瀏覽器只允許 https 網站定位。
+
+## 加到 iPhone 主畫面
+
+把網站加到主畫面後，就能像 App 一樣點圖示打開，不用每次輸入網址。以下用 Safari 示範，不同 iOS 版本的按鈕位置可能略有不同。
+
+1. 用 Safari 打開 https://1151-ncku-yo-bike.streamlit.app/ ，點網址列**左邊的選單圖示**。
+2. 點「**分享**」。
+3. 往下捲，點「**加入主畫面**」。沒看到的話，先點「檢視更多」。
+4. 確認名稱是「有 bike」、「**打開為網頁 App**」是開啟的，再點右上角的「**加入**」。
+5. 主畫面出現「有 bike」圖示就完成了，之後點它就能打開。
+
+| 1. 點選單圖示 | 2. 點「分享」 | 3. 點「加入主畫面」 |
+|---|---|---|
+| <img src="images/v3/home_screen_1_menu.png" width="240" alt="Safari 打開網站，選單圖示在網址列左邊"> | <img src="images/v3/home_screen_2_share.png" width="240" alt="選單裡的分享"> | <img src="images/v3/home_screen_3_add.png" width="240" alt="分享選單最下面的加入主畫面"> |
+
+| 4. 點「加入」 | 5. 完成 |
+|---|---|
+| <img src="images/v3/home_screen_4_confirm.png" width="240" alt="確認名稱並點右上角的加入"> | <img src="images/v3/home_screen_5_done.png" width="240" alt="主畫面上的有 bike 圖示"> |
+
+> 第 3 張圖的灰色區塊原本是聯絡人，為了保護隱私已經遮住。
 
 ## 常見問題
 

@@ -16,6 +16,7 @@ app.py — 「有 bike」成大周圍 YouBike 地圖：即時車數、30 分鐘�
 畫面都在 app/map_component/index.html；這支程式負責算資料，把結果傳給地圖。
 """
 
+import time as clock
 from pathlib import Path
 
 import streamlit as st
@@ -56,7 +57,8 @@ def load():
 def get_snapshot() -> dict:
     import live
     stations, model, _ = load()
-    return live.snapshot(model, stations)
+    # checked：這次是什麼時候抓的，地圖用它判斷畫面是不是停在舊資料
+    return {**live.snapshot(model, stations), "checked": clock.time()}
 
 
 @st.cache_data(show_spinner=False)
@@ -89,5 +91,5 @@ bike_map(
     stations=table.rename(columns={"station_id": "id", "station_name": "name"}).round(
         {"bikes_30": 1, "spaces_30": 1}).to_dict("records"),
     time=snap["time"], is_live=snap["is_live"], weather=snap.get("weather"), route=route,
-    mae=load_mae(), key="map",
+    checked=snap["checked"], mae=load_mae(), key="map",
 )

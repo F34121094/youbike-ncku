@@ -1,5 +1,6 @@
 """live.py — 抓即時車數與天氣，並用模型預測 30 分鐘後的車數（給 app.py 用）"""
 
+import os
 import sys
 import time as clock
 from pathlib import Path
@@ -8,6 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import requests
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "model"))    # joblib 讀模型時需要 bike_model.py
@@ -16,8 +18,12 @@ from bike_model import INPUT_COLS  # noqa: E402
 from fetch_weather import fetch_weather  # noqa: E402
 
 OFFICIAL_URL = "https://apis.youbike.com.tw/json/station-yb2.json"  # 免金鑰、不花 TDX 點數
+TDX_TOKEN_URL = "https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token"
+TDX_URL = "https://tdx.transportdata.tw/api/basic/v2/Bike/Availability/City/Tainan"
+TDX_EVERY = pd.Timedelta(minutes=3)  # TDX 有點數限制，最多每 3 分鐘抓一次
 RAIN_MM = 0.1  # 和 process/clean.py 一樣
 _last_live = None  # 上一次成功抓到的即時資料 (車數, 時間)，網站重新啟動就會清空
+_tdx_tried = None  # 上一次抓 TDX 的時間，失敗也算
 
 
 def load_model():
@@ -49,8 +55,43 @@ def fetch_official() -> pd.DataFrame:
     ])
 
 
+def fetch_tdx(station_ids: list[str]) -> pd.DataFrame:
+    """備援：官方擋雲端主機時改用 TDX。金鑰在本機放 .env，在 Streamlit Cloud 放 Secrets；沒設定就不能用。"""
+    load_dotenv(ROOT / ".env")
+    token = requests.post(TDX_TOKEN_URL, timeout=20, data={
+        "grant_type": "client_credentials",
+        "client_id": os.environ["TDX_CLIENT_ID"], "client_secret": os.environ["TDX_CLIENT_SECRET"]})
+    token.raise_for_status()
+    resp = requests.get(TDX_URL, timeout=20, headers={"authorization": f"Bearer {token.json()['access_token']}"}, params={
+        "$filter": " or ".join(f"StationUID eq '{s}'" for s in station_ids),  # 只要成大周圍的站，省點數
+        "$select": "StationUID,AvailableRentBikes,AvailableReturnBikes,ServiceStatus", "$format": "JSON"})
+    resp.raise_for_status()
+    if not resp.json():
+        raise ValueError("TDX 回傳空資料")
+    return pd.DataFrame([
+        {"station_id": s["StationUID"], "bikes": s["AvailableRentBikes"],
+         "spaces": s["AvailableReturnBikes"], "in_service": s["ServiceStatus"] == 1}
+        for s in resp.json()
+    ])
+
+
+def fetch_live(station_ids: list[str], now: pd.Timestamp) -> tuple[pd.DataFrame, pd.Timestamp]:
+    """先抓官方；抓不到時，3 分鐘內抓過的還算新就繼續用，否則改抓 TDX。"""
+    global _last_live, _tdx_tried
+    try:
+        _last_live = fetch_official(), now
+    except (requests.RequestException, ValueError, KeyError) as e:
+        print(f"官方資料抓不到，改用備援：{type(e).__name__}", flush=True)  # 看得到在 Streamlit Cloud 的 log
+        if not _last_live or now - _last_live[1] >= TDX_EVERY:
+            if _tdx_tried and now - _tdx_tried < TDX_EVERY:  # 點數用完時才不會一直重試
+                raise ValueError("TDX 剛試過，3 分鐘後再試") from e
+            _tdx_tried = now
+            _last_live = fetch_tdx(station_ids), now
+    return _last_live
+
+
 def backup() -> tuple[pd.DataFrame, pd.Timestamp]:
-    """官方 API 連不上時，從「上次成功的即時資料」和「收集資料的最後一批」選比較新的。"""
+    """官方和 TDX 都連不上時，從「上次成功的即時資料」和「收集資料的最後一批」選比較新的。"""
     collected = last_collected()
     return _last_live if _last_live and _last_live[1] > collected[1] else collected
 
@@ -87,12 +128,11 @@ def predict(model, live: pd.DataFrame, time: pd.Timestamp, temperature: float, i
 
 def snapshot(model, stations: pd.DataFrame) -> dict:
     """目前所有站的狀態與預測。"""
-    global _last_live
-    time, is_live = now_taipei(), True
+    is_live = True
     try:
-        status = fetch_official()
-        _last_live = status, time
-    except (requests.RequestException, ValueError, KeyError):
+        status, time = fetch_live(list(stations["station_id"]), now_taipei())
+    except (requests.RequestException, ValueError, KeyError) as e:
+        print(f"TDX 也抓不到：{type(e).__name__} {e if isinstance(e, KeyError) else ''}", flush=True)
         status, time = backup()
         is_live = False
     try:

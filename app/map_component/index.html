@@ -68,6 +68,7 @@ button { cursor: pointer; border: 0; background: none; }
 .logo span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--brand); color: var(--ink); text-shadow: none; }
 .status { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.35; text-shadow: var(--halo); }
 .status.stale { color: var(--warn); }
+.status .reload { padding: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-shadow: inherit; }
 .weather { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
 .weather svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .weather .drop { animation: drip 1.2s linear infinite; }
@@ -496,17 +497,58 @@ function ask() {
   setValue({ id: state.request, from: coord(from), to: coord(to) });
 }
 
+// ---------- 保持資料是新的 ----------
+// 手機或瀏覽器會把背景的網頁凍結，隔很久再打開時，看到的是當時的畫面，連線也可能已經斷了
+const OLD = 3 * 60000, REPLY = 25000;  // 超過 3 分鐘沒更新算舊資料；要求更新後最多等 25 秒
+const isOld = () => Date.now() - state.updated > OLD;
+let replyTimer = null;
+
+function showStatus() {
+  const { args } = state, s = $("status"), old = isOld();
+  const texts = old ? [`${args.time.slice(5)} 的舊資料`, ...(state.stuck ? [] : ["更新中…"])]
+    : args.is_live ? [`${args.time.slice(11)} 更新`, `預測平均誤差 ${args.mae.toFixed(1)} 台`]
+                   : ["連不上即時資料", `顯示 ${args.time.slice(5)} 的紀錄`];
+  s.replaceChildren(...texts.map(textContent => el("span", { textContent })));
+  if (old && state.stuck) s.append(el("button", { type: "button", className: "reload", textContent: "重新整理", onclick: reloadPage }));
+  if (!old && (args.weather || rain.preview)) s.append(weatherTag(rain.preview ? { ...args.weather, rain: true, preview: true } : args.weather));
+  s.classList.toggle("stale", old || !args.is_live);
+}
+
+/** 要求新資料；等不到回應代表連線斷了或網站休眠了，要重新載入整個網頁才會恢復 */
+function refresh() {
+  if (document.hidden || !state.stations.length) return;
+  ask(); showStatus();
+  clearTimeout(replyTimer);
+  const asked = Date.now();
+  replyTimer = setTimeout(() => {
+    if (document.hidden || !isOld()) return;
+    if (Date.now() - asked > REPLY + 5000) return refresh();  // 等待途中網頁被凍結過，重新要求一次
+    // 正在規劃路線時不自動重新載入，否則路線會不見；10 分鐘內也只自動重新載入一次，避免一直重來
+    const last = Number(sessionStorage.getItem("reloaded")) || 0;
+    if (navigator.onLine && !state.points.from && !state.points.to && Date.now() - last > 600000) return reloadPage();
+    state.stuck = true; showStatus();
+  }, REPLY);
+}
+
+function reloadPage() {
+  sessionStorage.setItem("reloaded", Date.now());
+  // 網站休眠時，要重新載入最外層的網頁才能叫醒它
+  try { top.location.reload(); } catch { parent.location.reload(); }
+}
+
+document.addEventListener("visibilitychange", () => { if (isOld()) refresh(); });
+window.addEventListener("pageshow", () => { if (isOld()) refresh(); });
+window.addEventListener("online", () => { if (isOld()) refresh(); });
+
 function update(args) {
   if (args.loading) return;  // Python 還在準備資料
   splash.finish("data");
   state.stations = args.stations;
-  const s = $("status");
-  const texts = args.is_live ? [`${args.time.slice(11)} 更新`, `預測平均誤差 ${args.mae.toFixed(1)} 台`]
-                             : ["連不上即時資料", `顯示 ${args.time.slice(5)} 的紀錄`];
-  s.replaceChildren(...texts.map(textContent => el("span", { textContent })));
-  if (args.weather || rain.preview) s.append(weatherTag(rain.preview ? { ...args.weather, rain: true, preview: true } : args.weather));
+  // 視窗大小改變、斷線時 Streamlit 也會用舊資料重送一次，checked 有變才是真的更新
+  if (args.checked !== state.args?.checked) { state.updated = Date.now(); state.stuck = false; }
+  state.args = args;
+  showStatus();
   rain.set(rain.preview || !!args.weather?.rain);
-  s.classList.toggle("stale", !args.is_live);
   state.time = args.time;
   if (args.route && args.route.id === state.request) {
     const fresh = state.waiting;
@@ -1138,7 +1180,7 @@ function watchSize() {
 if (window.maplibregl) watchSize();
 else splash.fail("地圖載入失敗，請檢查網路後重新整理。");
 send("streamlit:componentReady", { apiVersion: 1 });
-setInterval(() => { if (!document.hidden && !state.waiting && state.stations.length) ask(); }, 60000);  // 每分鐘更新車數
+setInterval(() => { if (!state.waiting || isOld()) refresh(); }, 60000);  // 每分鐘更新車數
 </script>
 </body>
 </html>
